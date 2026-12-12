@@ -1,0 +1,5 @@
+node_modules/
+backend/backups/
+backend/.env
+.env
+.vs/
