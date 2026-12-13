@@ -21,13 +21,29 @@ A.pull = async () => {                                         // state سرور
   S.state = { ...s, version: TY.VER, parked: old.parked || [], views: old.views || [] };
   S.save(); if (A.mark) A.mark();
 };
-/* داده‌های محلی مرورگر (قبل از ورود) برای انتقال یک‌باره به سرور؛ در کنسول: await TY.api.importLocal() پس از ورود با مدیر */
-const snap = JSON.stringify(S.state);
-A.importLocal = async () => { const r = await A.req('POST', '/admin/import', JSON.parse(snap)); await A.pull(); TY.app.refresh(); return r; };
+/* انتقال داده‌های محلی مرورگر: تصویر state بعد از بارگذاری کامل صفحه (و قبل از ورود/همگام‌سازی) گرفته می‌شود */
+let snap = null;
+addEventListener('DOMContentLoaded', () => { try { snap = JSON.stringify(S.state); } catch (e) {} });
+A.importLocal = async () => {
+  if (!snap) throw new Error('داده‌ی محلی در دسترس نیست؛ صفحه را دوباره باز کنید.');
+  const r = await A.req('POST', '/admin/import', JSON.parse(snap)); await A.pull(); TY.app.refresh(); return r;
+};
+/* بارگذاری داده‌ی نمایشی روی سرور. کاربران دمو (با رمز 1234) وارد نمی‌شوند؛ فقط همین مدیر با رمز فعلی‌اش می‌ماند.
+   رمز قبل از هر تغییری با سرور راستی‌آزمایی می‌شود تا قفل شدن حساب ممکن نباشد. */
+A.importDemo = async () => {
+  const me = S.user(); if (!me || me.role !== 'admin') throw new Error('فقط مدیر می‌تواند داده‌ی نمایشی بارگذاری کند.');
+  const pw = prompt('این کار همهٔ داده‌های فعلی سرور را با داده‌ی نمایشی جایگزین می‌کند.\nبرای ادامه رمز فعلی «' + me.username + '» را وارد کنید:');
+  if (!pw) return 'لغو شد';
+  await A.req('POST', '/auth/login', { username: me.username, password: pw });
+  const d = TY.seed(), adm = d.users.find(u => u.role === 'admin') || {};
+  d.users = [{ ...adm, id: me.id, name: me.name, username: me.username, role: 'admin', pass: pw }];
+  const r = await A.req('POST', '/admin/import', d); await A.pull(); TY.app.refresh(); return r;
+};
 A.login = async (username, password) => {
   const r = await A.req('POST', '/auth/login', { username, password });
   tok.set(r.token); await A.pull(); return S.state.users.find(u => u.id === r.user.id);
 };
+A.changePassword = async (current, next) => { const r = await A.req('POST', '/auth/password', { current, next }); tok.set(r.token); return r; };   // توکن تازه جایگزین می‌شود؛ نشست‌های دیگر باطل می‌شوند
 A.logout = () => tok.set(null);
 A.hasToken = () => !!tok.get();
 

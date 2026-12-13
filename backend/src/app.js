@@ -5,6 +5,9 @@ const uid = p => p + '-' + Math.random().toString(36).slice(2, 10);
 const jYear = () => { const x = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric' }).formatToParts(new Date()).find(p => p.type === 'year' || p.type === 'relatedYear'); return x.value; };
 const r2 = n => Math.round(n * 100) / 100;
 class Err extends Error { constructor(m, s = 400) { super(m); this.status = s; } }
+/* ثبت گزارش فعالیت؛ c می‌تواند کلاینت تراکنش یا { query: q } باشد (داخل تراکنش = اتمی با خود عملیات) */
+const audit = (c, user, action, entity, id, detail) => c.query('INSERT INTO audit_log(user_id,user_name,action,entity,entity_id,detail) VALUES($1,$2,$3,$4,$5,$6)',
+  [user.id, user.name, action, entity || null, id == null ? null : String(id), detail === undefined ? null : JSON.stringify(detail)]);
 const wrap = f => (req, res, next) => f(req, res).catch(next);
 
 const app = express(), path = require('path');
@@ -27,15 +30,34 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   fails.delete(key);
   await q('UPDATE users SET last_login=now() WHERE id=$1', [u.id]);
   const user = { id: u.id, name: u.name, role: u.role, perms: u.perms ? u.perms.split(',') : [] };
-  res.json({ token: jwt.sign(user, SECRET, { expiresIn: '12h' }), user });
+  await audit({ query: q }, user, 'auth.login', 'user', u.id);
+  res.json({ token: jwt.sign({ ...user, tv: +u.tv || 0 }, SECRET, { expiresIn: '12h' }), user });
 }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-app.use('/api', (req, res, next) => {                     // همهٔ مسیرهای بعدی نیازمند ورود هستند
-  try { req.user = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), SECRET); next(); }
-  catch { next(new Err('ابتدا وارد شوید.', 401)); }
+app.use('/api', async (req, res, next) => {                // همهٔ مسیرهای بعدی نیازمند ورود هستند
+  try {
+    const t = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), SECRET);
+    const u = (await q('SELECT id,name,role,perms,tv FROM users WHERE id=$1', [t.id])).rows[0];
+    if (!u || (+u.tv || 0) !== (+t.tv || 0)) throw new Error('revoked');          // کاربر حذف شده یا رمزش عوض شده
+    req.user = { id: u.id, name: u.name, role: u.role, perms: u.perms ? u.perms.split(',') : [] };   // نقش/دسترسی همیشه تازه از DB
+    next();
+  } catch { next(new Err('ابتدا وارد شوید.', 401)); }
 });
+/* تغییر رمز خود کاربر؛ بعدش همهٔ نشست‌های دیگر باطل و توکن تازه برای همین نشست برمی‌گردد */
+app.post('/api/auth/password', wrap(async (req, res) => {
+  const { current = '', next = '' } = req.body, key = 'pw|' + req.user.id;
+  if (throttle(key)) throw new Err('تلاش‌های ناموفق زیاد بود؛ ۱۰ دقیقه بعد دوباره امتحان کنید.', 429);
+  const u = (await q('SELECT * FROM users WHERE id=$1', [req.user.id])).rows[0];
+  if (!bcrypt.compareSync(String(current), u.pass_hash)) { const f = fails.get(key) || { n: 0 }; fails.set(key, { n: f.n + 1, t: Date.now() }); throw new Err('رمز فعلی اشتباه است.', 400); }
+  if (String(next).length < 8) throw new Err('رمز جدید حداقل ۸ نویسه باشد.');
+  if (next === current) throw new Err('رمز جدید باید با رمز فعلی فرق داشته باشد.');
+  fails.delete(key);
+  const tv = (+u.tv || 0) + 1;
+  await tx(async c => { await c.query('UPDATE users SET pass_hash=$1, tv=$2 WHERE id=$3', [bcrypt.hashSync(String(next), 10), tv, u.id]); await audit(c, req.user, 'auth.password', 'user', u.id); });
+  res.json({ token: jwt.sign({ ...req.user, tv }, SECRET, { expiresIn: '12h' }) });
+}));
 const can = p => (req, res, next) => (req.user.role === 'admin' || req.user.perms.includes(p)) ? next() : next(new Err('دسترسی ندارید.', 403));
 
 /* ---- کالا ---- */
@@ -89,6 +111,7 @@ app.post('/api/invoices', can('pos'), wrap(async (req, res) => {
       if (!check || !check.due) throw new Err('مشخصات چک الزامی است.');
       await c.query('INSERT INTO checks(id,direction,party,customer_id,bank,sayadi,amount,due,invoice_no,note,history) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)', [uid('ch'), 'in', cu ? cu.name : 'مشتری حضوری', cu && cu.id, check.bank, check.sayadi, total, Math.round(+check.due), no, 'صاحب حساب: ' + (check.drawer || ''), JSON.stringify([{ ts: Date.now(), action: 'ثبت چک بابت فاکتور ' + no }])]);
     }
+    await audit(c, req.user, 'invoice.create', 'invoice', no, { total, payment, customer: cu ? cu.name : null });
     return { id, no, total };
   });
   res.status(201).json(out);
@@ -110,6 +133,15 @@ app.get('/api/invoices', can('reports'), wrap(async (req, res) => {
   if (to) { p.push(new Date(+to || to)); c.push(`ts<$${p.length}`); }
   res.json(await paged('invoices', c, p, 'ts DESC', pageOf(req)));
 }));
+app.get('/api/admin/audit', can('admin'), wrap(async (req, res) => {
+  const c = [], p = [], { action, user, q: s, from, to } = req.query;
+  if (action) { p.push(action + '%'); c.push(`action LIKE $${p.length}`); }
+  if (user) { p.push(like(user)); c.push(`LOWER(COALESCE(user_name,'')) LIKE $${p.length}`); }
+  if (s) { p.push(like(s)); c.push(`(LOWER(COALESCE(entity_id,'')) LIKE $${p.length} OR LOWER(COALESCE(detail,'')) LIKE $${p.length})`); }
+  if (from) { p.push(new Date(+from || from)); c.push(`ts>=$${p.length}`); }
+  if (to) { p.push(new Date(+to || to)); c.push(`ts<$${p.length}`); }
+  res.json(await paged('audit_log', c, p, 'ts DESC, id DESC', pageOf(req)));
+}));
 app.post('/api/invoices/:id/cancel', can('pos'), wrap(async (req, res) => {
   await tx(async c => {
     const inv = (await c.query('SELECT * FROM invoices WHERE id=$1', [req.params.id])).rows[0];
@@ -121,6 +153,7 @@ app.post('/api/invoices/:id/cancel', can('pos'), wrap(async (req, res) => {
     if (inv.payment === 'credit') await c.query('UPDATE customers SET debt = CASE WHEN debt > $1::bigint THEN debt - $1::bigint ELSE 0 END WHERE id=$2', [inv.total, inv.customer_id]);
     if (inv.payment === 'check') await c.query("UPDATE checks SET status='void' WHERE invoice_no=$1 AND status='pending'", [inv.no]);
     await c.query("UPDATE invoices SET status='cancelled' WHERE id=$1", [inv.id]);
+    await audit(c, req.user, 'invoice.cancel', 'invoice', inv.no, { total: +inv.total, payment: inv.payment });
   });
   res.json({ ok: true });
 }));
@@ -144,6 +177,7 @@ app.post('/api/purchases', can('stock'), wrap(async (req, res) => {
     }
     await c.query('UPDATE purchases SET total=$1 WHERE id=$2', [Math.round(sum), id]);
     await c.query('UPDATE suppliers SET total = total + $1::bigint, balance = balance + $2::bigint WHERE id=$3', [Math.round(sum), pay === 'credit' ? Math.round(sum) : 0, supplierId]);
+    await audit(c, req.user, 'purchase.create', 'purchase', id, { supplierId, pay, total: Math.round(sum), lines: lines.length });
     return Math.round(sum);
   });
   res.status(201).json({ id, total });
@@ -151,16 +185,17 @@ app.post('/api/purchases', can('stock'), wrap(async (req, res) => {
 app.post('/api/stocktake', can('stock'), wrap(async (req, res) => {
   const counts = req.body.counts || [];                    // [{productId, counted}]
   const n = await tx(async c => {
-    let changed = 0;
+    let changed = 0; const diffs = [];
     for (const x of counts) {
       const p = (await c.query('SELECT stock FROM products WHERE id=$1', [x.productId])).rows[0];
       if (!p || !(+x.counted >= 0)) throw new Err('شمارش نامعتبر است.');
       const d = r2(+x.counted - p.stock);
       if (Math.abs(d) > .001) {
         await c.query('UPDATE products SET stock=$1 WHERE id=$2', [+x.counted, x.productId]);
-        await c.query('INSERT INTO stock_movements(product_id,type,qty,ref,note,user_id) VALUES($1,$2,$3,$4,$5,$6)', [x.productId, 'adjust', d, 'انبارگردانی', 'تعدیل مغایرت', req.user.id]); changed++;
+        await c.query('INSERT INTO stock_movements(product_id,type,qty,ref,note,user_id) VALUES($1,$2,$3,$4,$5,$6)', [x.productId, 'adjust', d, 'انبارگردانی', 'تعدیل مغایرت', req.user.id]); changed++; diffs.push({ productId: x.productId, from: +p.stock, to: +x.counted });
       }
     }
+    if (changed) await audit(c, req.user, 'stock.adjust', 'stocktake', null, { changed, diffs: diffs.slice(0, 50) });
     return changed;
   });
   res.json({ changed: n });
@@ -176,7 +211,7 @@ app.get('/api/movements', wrap(async (req, res) => {
 /* ---- مالی: هزینه و گزارش ---- */
 app.post('/api/expenses', can('reports'), wrap(async (req, res) => {
   const { cat, amount, note } = req.body; if (!cat || !(+amount > 0)) throw new Err('گروه و مبلغ الزامی است.');
-  await q('INSERT INTO expenses(id,cat,amount,note) VALUES($1,$2,$3,$4)', [uid('ex'), cat, Math.round(amount), note]); res.status(201).json({ ok: true });
+  await q('INSERT INTO expenses(id,cat,amount,note) VALUES($1,$2,$3,$4)', [uid('ex'), cat, Math.round(amount), note]); await audit({ query: q }, req.user, 'expense.create', 'expense', null, { cat, amount: Math.round(amount) }); res.status(201).json({ ok: true });
 }));
 app.get('/api/reports/summary', can('reports'), wrap(async (req, res) => {
   const from = req.query.from || '1970-01-01', to = req.query.to || '2999-01-01';
@@ -186,14 +221,14 @@ app.get('/api/reports/summary', can('reports'), wrap(async (req, res) => {
 }));
 
 const bk = require('./backup');
-app.get('/api/admin/backup', can('admin'), wrap(async (req, res) => { res.setHeader('content-disposition', 'attachment; filename="tasisatyar-backup.json"'); res.json(await bk.dump()); }));
-app.post('/api/admin/restore', can('admin'), express.json({ limit: '200mb' }), wrap(async (req, res) => { await bk.save('pre-restore').catch(() => {}); await bk.restore(req.body); res.json({ ok: true }); }));
+app.get('/api/admin/backup', can('admin'), wrap(async (req, res) => { res.setHeader('content-disposition', 'attachment; filename="tasisatyar-backup.json"'); await audit({ query: q }, req.user, 'admin.backup', 'backup', null); res.json(await bk.dump()); }));
+app.post('/api/admin/restore', can('admin'), express.json({ limit: '200mb' }), wrap(async (req, res) => { await bk.save('pre-restore').catch(() => {}); await bk.restore(req.body); await audit({ query: q }, req.user, 'admin.restore', 'backup', null, { createdAt: req.body.createdAt }); res.json({ ok: true }); }));
 app.get('/api/admin/backups', can('admin'), wrap(async (req, res) => res.json(bk.list())));
 app.post('/api/admin/backups', can('admin'), wrap(async (req, res) => { const n = await bk.save('manual'); if (!n) throw new Err('BACKUP_DIR تنظیم نشده است.', 409); res.json({ name: n }); }));
 app.get('/api/admin/backups/:name', can('admin'), wrap(async (req, res) => { const f = bk.file(req.params.name); if (!f) throw new Err('یافت نشد.', 404); res.download(f); }));
-require('./master')(app, { q, tx, wrap, Err, bcrypt });
-require('./more')(app, { q, tx, can, wrap, Err, uid, r2, bcrypt });
-require('./state')(app, { q, tx, can, wrap, Err, bcrypt, express });
+require('./master')(app, { q, tx, wrap, Err, bcrypt, audit });
+require('./more')(app, { q, tx, can, wrap, Err, uid, r2, bcrypt, audit });
+require('./state')(app, { q, tx, can, wrap, Err, bcrypt, express, audit });
 
 app.use((e, req, res, next) => res.status(e.status || 500).json({ error: e.status ? e.message : 'خطای داخلی سرور' }));
 module.exports = { app, bcrypt };

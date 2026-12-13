@@ -181,3 +181,11 @@
 .pwrap{position:relative;margin:0 auto}
 .paper{position:absolute;top:0;left:0;transform-origin:top left;background:#fff;box-shadow:0 12px 36px rgba(11,36,56,.25);overflow:hidden;border-radius:3px}
 .psr input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+/* استودیوی چاپ روی موبایل: ستون واحد بدون سرریز (عناصر گرید باید بتوانند کوچک شوند) */
+@media(max-width:900px){
+  .ps{grid-template-columns:minmax(0,1fr);gap:12px}
+  .ps>*{min-width:0}
+  .psc{overflow:visible;padding-inline-end:0}
+  .psv{order:-1}                                      /* پیش‌نمایش بالا، تنظیمات پایین */
+  .pst{max-height:44vh;padding:12px}
+}

@@ -1,5 +1,5 @@
 /* پل بین رابط (که یک «state» واحد دارد) و دیتابیس رابطه‌ای: خواندن کل state و وارد کردن داده‌های اولیه */
-module.exports = (app, { q, tx, can, wrap, Err, bcrypt }) => {
+module.exports = (app, { q, tx, can, wrap, Err, bcrypt, audit }) => {
   const ms = t => (t ? new Date(t).getTime() : null), N = v => (v == null ? v : +v), J = t => { try { return JSON.parse(t) || []; } catch { return []; } };
 
   app.get('/api/state', wrap(async (req, res) => {
@@ -30,10 +30,11 @@ module.exports = (app, { q, tx, can, wrap, Err, bcrypt }) => {
     const d = req.body; if (!d || !Array.isArray(d.products) || !Array.isArray(d.users)) throw new Err('ساختار داده نامعتبر است.');
     const T = t => (t ? new Date(t) : new Date()), cid = v => (v && v !== 'walkin' ? v : null);
     await tx(async c => {
+      const tvs = Object.fromEntries((await c.query('SELECT id,tv FROM users')).rows.map(u => [u.id, u.tv]));   // نسخهٔ توکن کاربران موجود حفظ شود تا نشست‌ها نپرند
       for (const t of ['invoice_lines', 'purchase_lines', 'purchases', 'invoices', 'stock_movements', 'checks', 'payments', 'expenses', 'products', 'categories', 'customers', 'suppliers', 'users', 'settings', 'counters']) await c.query(`DELETE FROM ${t}`);
       const ins = (sql, p) => c.query(sql, p);
       for (const x of d.categories || []) await ins('INSERT INTO categories(id,name,tone) VALUES($1,$2,$3)', [x.id, x.name, x.tone || 0]);
-      for (const u of d.users) await ins('INSERT INTO users(id,name,username,pass_hash,role,perms) VALUES($1,$2,$3,$4,$5,$6)', [u.id, u.name, u.username, bcrypt.hashSync(String(u.pass || '1234'), 10), u.role === 'admin' ? 'admin' : u.role, (u.perms || []).join(',')]);
+      for (const u of d.users) await ins('INSERT INTO users(id,name,username,pass_hash,role,perms,tv) VALUES($1,$2,$3,$4,$5,$6,$7)', [u.id, u.name, u.username, bcrypt.hashSync(String(u.pass || '1234'), 10), u.role === 'admin' ? 'admin' : u.role, (u.perms || []).join(','), tvs[u.id] || 0]);
       for (const p of d.products) await ins('INSERT INTO products(id,code,name,brand,size,cat_id,unit,branch,stock,min_stock,cost,trade,retail,location) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)', [p.id, p.code, p.name, p.brand, p.size, p.cat, p.unit, p.branch || 0, p.stock, p.min || 0, p.cost, p.trade, p.retail, p.loc]);
       for (const x of d.customers || []) await ins('INSERT INTO customers(id,name,trade,phone,disc_pct,debt_limit,debt) VALUES($1,$2,$3,$4,$5,$6,$7)', [x.id, x.name, x.trade, x.phone, x.disc || 0, x.limit || 0, x.debt || 0]);
       for (const x of d.suppliers || []) await ins('INSERT INTO suppliers(id,name,kind,total,balance) VALUES($1,$2,$3,$4,$5)', [x.id, x.name, x.group, x.total || 0, x.balance || 0]);
@@ -47,6 +48,7 @@ module.exports = (app, { q, tx, can, wrap, Err, bcrypt }) => {
       for (const e of d.expenses || []) await ins('INSERT INTO expenses(id,ts,cat,amount,note) VALUES($1,$2,$3,$4,$5)', [e.id, T(e.ts), e.cat, e.amount, e.note]);
       await ins('INSERT INTO settings(id,data) VALUES(1,$1)', [JSON.stringify(d.settings || {})]);
       await ins('INSERT INTO counters(name,val) VALUES($1,$2)', ['invoice', Math.max(0, (d.seq || 1) - 1)]);
+      await audit(c, req.user, 'admin.import', 'import', null, { products: d.products.length, invoices: (d.invoices || []).length });
     });
     res.json({ ok: true, products: d.products.length, invoices: (d.invoices || []).length });
   }));

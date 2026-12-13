@@ -1,8 +1,8 @@
 /* پشتیبان‌گیری و بازیابی کامل دیتابیس به‌صورت JSON + نسخه‌های خودکار روی دیسک */
 const fs = require('fs'), path = require('path');
 const { q, tx } = require('./db');
-const TABLES = ['users', 'categories', 'settings', 'counters', 'customers', 'suppliers', 'products', 'invoices', 'invoice_lines', 'stock_movements', 'purchases', 'purchase_lines', 'checks', 'payments', 'expenses'];
-const SERIAL = ['invoice_lines', 'stock_movements', 'purchase_lines'];
+const TABLES = ['users', 'categories', 'settings', 'counters', 'customers', 'suppliers', 'products', 'invoices', 'invoice_lines', 'stock_movements', 'purchases', 'purchase_lines', 'checks', 'payments', 'expenses', 'audit_log'];
+const SERIAL = ['invoice_lines', 'stock_movements', 'purchase_lines', 'audit_log'];
 const DIR = () => (process.env.BACKUP_DIR === undefined ? path.join(__dirname, '..', 'backups') : process.env.BACKUP_DIR);
 const KEEP = () => +(process.env.BACKUP_KEEP || 14);
 const NAME = /^backup-[\w.-]+\.json$/;

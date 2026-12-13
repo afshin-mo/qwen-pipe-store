@@ -38,3 +38,9 @@ CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, val INT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_mov_prod ON stock_movements(product_id, ts);
 CREATE INDEX IF NOT EXISTS ix_inv_ts ON invoices(ts);
 CREATE INDEX IF NOT EXISTS ix_chk_due ON checks(due, status);
+
+-- مهاجرت افزایشی: نسخهٔ توکن کاربر (با تغییر رمز بالا می‌رود و نشست‌های قبلی باطل می‌شوند)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tv INT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS audit_log (
+  id SERIAL PRIMARY KEY, ts TIMESTAMP NOT NULL DEFAULT now(), user_id TEXT, user_name TEXT, action TEXT NOT NULL, entity TEXT, entity_id TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS ix_audit_ts ON audit_log(ts);

@@ -74,5 +74,41 @@ const { app, bcrypt } = require('./app'), { q, migrate } = require('./db'), asse
   for (let i = 0; i < 8; i++) await call('POST', '/api/auth/login', { username: 'victim', password: 'x' + i });
   assert.equal((await call('POST', '/api/auth/login', { username: 'victim', password: 'again' })).s, 429);      // محدودیت تلاش ورود
   assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: '1234' })).s, 200);        // کاربر دیگر تحت‌تأثیر نیست
+  // ---- تغییر رمز، ابطال نشست‌ها، گزارش فعالیت ----
+  const lg = async (u, p) => (await call('POST', '/api/auth/login', { username: u, password: p })).j.token;
+  await ok('POST', '/api/users', { name: 'حسابدار', username: 'acc', password: 'oldpass99', perms: ['reports'] }, 201);
+  const tA = await lg('acc', 'oldpass99'), tA2 = await lg('acc', 'oldpass99');
+  await ok('GET', '/api/reports/summary', null, 200, tA);
+  await ok('POST', '/api/auth/password', { current: 'wrong', next: 'newpass-123' }, 400, tA);            // رمز فعلی غلط
+  await ok('POST', '/api/auth/password', { current: 'oldpass99', next: 'short' }, 400, tA);               // کوتاه
+  await ok('POST', '/api/auth/password', { current: 'oldpass99', next: 'oldpass99' }, 400, tA);           // یکسان
+  const np = await ok('POST', '/api/auth/password', { current: 'oldpass99', next: 'newpass-123' }, 200, tA);
+  await ok('GET', '/api/reports/summary', null, 401, tA);                                                 // توکن قدیمی باطل
+  await ok('GET', '/api/reports/summary', null, 401, tA2);                                                // نشست دیگر هم باطل
+  await ok('GET', '/api/reports/summary', null, 200, np.token);                                           // توکن تازهٔ همین نشست معتبر
+  assert.equal((await call('POST', '/api/auth/login', { username: 'acc', password: 'oldpass99' })).s, 401);
+  const tN = await lg('acc', 'newpass-123'); assert.ok(tN);
+  const accId = (await q("SELECT id FROM users WHERE username='acc'")).rows[0].id;
+  await ok('PUT', `/api/users/${accId}`, { name: 'حسابدار', username: 'acc', role: 'cashier', perms: [] }, 200);   // مدیر دسترسی را برمی‌دارد
+  await ok('GET', '/api/reports/summary', null, 403, tN);                                                 // بلافاصله اثر می‌کند (نیازی به ورود دوباره نیست)
+  await ok('PUT', `/api/users/${accId}`, { name: 'حسابدار', username: 'acc', role: 'cashier', perms: [], pass: 'admin-reset-9' }, 200);
+  await ok('GET', '/api/products', null, 401, tN);                                                         // ریست رمز توسط مدیر نشست را باطل می‌کند
+  await ok('DELETE', `/api/users/${accId}`, null, 200); await ok('GET', '/api/products', null, 401, np.token);   // کاربر حذف‌شده
+  const au = await ok('GET', '/api/admin/audit?size=200', null, 200);
+  const acts = new Set(au.rows.map(r => r.action));
+  for (const a of ['auth.login', 'invoice.create', 'invoice.cancel', 'invoice.return', 'invoice.partial_return', 'purchase.create', 'stock.adjust', 'expense.create', 'payment.receive', 'payment.pay', 'check.create', 'check.bounce', 'check.pay', 'user.create', 'user.update', 'user.delete', 'auth.password', 'admin.backup', 'admin.restore']) assert.ok(acts.has(a), 'audit missing ' + a);
+  assert.ok(au.rows[0].user_name && au.rows.every(r => r.ts));
+  assert.equal((await ok('GET', '/api/admin/audit?action=invoice.', null, 200)).rows.every(r => r.action.startsWith('invoice.')), true);
+  assert.ok((await ok('GET', '/api/admin/audit?user=' + encodeURIComponent('مدیر'), null, 200)).total >= 1);
+  await ok('PUT', '/api/products/p1', { code: 'PP-1', name: 'لوله ۲۵', unit: 'شاخه', branch: 4, min: 3, cost: 400, trade: 500, retail: 650 }, 200);    // فقط قیمت خرده عوض شد
+  assert.ok((await ok('GET', '/api/admin/audit?action=product.price', null, 200)).rows.length >= 1);
+  const cashT = await lg('cash', '1234').catch(() => null);
+  await ok('GET', '/api/admin/audit', null, 403, await (async () => { await ok('POST', '/api/users', { name: 'x', username: 'plain', password: 'plainpass1', perms: ['pos'] }, 201); return lg('plain', 'plainpass1'); })());   // غیرمدیر دسترسی ندارد
+  // ورود داده: نسخهٔ توکن کاربران حفظ شود (توکن مدیر بعد از import معتبر بماند) و رویداد ثبت شود
+  const imp = await ok('POST', '/api/admin/import', { products: [{ id: 'ip1', code: 'IMP-1', name: 'کالای واردشده', unit: 'عدد', stock: 3, cost: 1, trade: 2, retail: 3 }], users: [{ id: 'u1', name: 'مدیر', username: 'admin', pass: 'imported-pass-1', role: 'admin', perms: [] }], seq: 5 }, 200);
+  assert.equal(imp.products, 1);
+  await ok('GET', '/api/products', null, 200);                                                           // توکن مدیر هنوز معتبر
+  assert.ok((await ok('GET', '/api/admin/audit?action=admin.import', null, 200)).rows.length >= 1);
+  console.log('audit/password ok', au.total);
   srv.close(); console.log('ALL OK');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

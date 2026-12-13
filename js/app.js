@@ -10,6 +10,7 @@ const PAGES = [
   {id:'installers', t:'تاسیسات‌کاران', ic:'hat', alt:5, g:'انبار و مالی', perm:['discount','checks','pos'], bar:3.2},
   {id:'reports', t:'گزارشات جامع', ic:'chart', alt:6, g:'تحلیل و تنظیمات', perm:'reports', bar:5.1},
   {id:'settings', t:'تنظیمات', ic:'gear', alt:7, g:'تحلیل و تنظیمات', perm:'admin', bar:2.4},
+  {id:'audit', t:'گزارش فعالیت', ic:'ledger', alt:0, g:'تحلیل و تنظیمات', perm:'admin', bar:2.2},
   {id:'users', t:'کاربران', ic:'users', alt:8, g:'تحلیل و تنظیمات', perm:'admin', bar:2.0},
   {id:'categories', t:'دسته‌بندی', ic:'tag', alt:9, g:'تحلیل و تنظیمات', perm:null, bar:2.8}
 ];
@@ -46,8 +47,10 @@ function buildSide() {
         + html + '</div></div>'
         + '<div class="sb-foot"><div class="sb-status"><i></i><span id="sbStatus"></span></div>'
         + '<div class="sb-user"><span class="av" id="sbAv"></span><div class="sb-um"><b id="sbUn"></b><span id="sbUr"></span></div>'
+        + '<button class="ib s" id="sbPw" title="تغییر رمز من">' + U.icon('lock', 14) + '</button>'
         + '<button class="ib s" id="sbOut" title="قفل صندوق / خروج">' + U.icon('out', 14) + '</button></div></div>';
     U.$('#sbOut').addEventListener('click', () => A.logout());
+    U.$('#sbPw').addEventListener('click', () => TY.md.password());
     requestAnimationFrame(() => {
         A.glide(true);
         requestAnimationFrame(() => { const g = U.$('#sbGlide'); if (g) g.classList.remove('no'); });
@@ -100,7 +103,7 @@ function topbar() {
     '<button class="ib" id="menuBtn" aria-label="منو">' + U.icon('menu',18) + '</button>'
     + '<button class="ib" id="colBtn" title="جمع کردن سایدبار">' + U.icon('chevR',17) + '</button>'
     + '<div><div class="tt1">' + U.esc(p.t) + '</div><div class="tt2" id="clock">' + U.jalaliFull(Date.now()) + ' · ' + U.time(Date.now()) + '</div></div>'
-    + '<div class="ta"><button class="tsearch" id="cmdk">' + U.icon('search',15) + '<span class="tx">جستجوی سراسری…</span></button>'
+    + '<div class="tbact"><button class="tsearch" id="cmdk">' + U.icon('search',15) + '<span class="tx">جستجوی سراسری…</span></button>'
     + '<button class="ib" id="prBtn" title="استودیوی چاپ">' + U.icon('print',17) + '</button>'
     + '<button class="ib" id="sndBtn" title="' + (s.sound ? 'قطع صدا' : 'وصل صدا') + '">' + U.icon(s.sound ? 'vol' : 'volX',17) + '</button>'
     + '<button class="ib" id="thBtn" title="تغییر تم">' + U.icon(s.theme === 'dark' ? 'sun' : 'moon',17) + '</button>'
@@ -119,7 +122,7 @@ function mnav() {
   U.$('#mnav').innerHTML = items.map(x => '<button class="mi ' + (A.cur === x[0] ? 'on' : '') + '" data-nav="' + x[0] + '">' + U.icon(x[2],19) + '<span>' + x[1] + '</span>' + (x[0] === 'pos' && TY.pos.cart.length ? '<span class="mbadge">' + U.num(TY.pos.cart.length) + '</span>' : '') + '</button>').join('') + '<button class="mi" id="more">' + U.icon('dots',19) + '<span>بیشتر</span></button>';
   U.$('#more').addEventListener('click', () => {
     const list = PAGES.map((p, i) => '<button class="sb-link ' + (A.cur === p.id ? 'on' : '') + ' ' + (S.any(p.perm) ? '' : 'lk') + '" data-nav="' + p.id + '"><span class="sb-ico">' + U.icon(S.any(p.perm) ? p.ic : 'lock',19) + '</span><span class="sb-txt">' + U.esc(p.t) + '</span></button>').join('');
-    UI.sheet('<div class="sb-sheet">' + list + '<div class="hr"></div><button class="sb-link" id="shOut" style="color:var(--dan)"><span class="sb-ico">' + U.icon('out',19) + '</span><span class="sb-txt">قفل صندوق / خروج</span></button></div>', (el, close) => U.$('#shOut', el).addEventListener('click', () => { close(); A.logout(); }));
+    UI.sheet('<div class="sb-sheet">' + list + '<div class="hr"></div><button class="sb-link" id="shPw"><span class="sb-ico">' + U.icon('lock',19) + '</span><span class="sb-txt">تغییر رمز من</span></button><button class="sb-link" id="shOut" style="color:var(--dan)"><span class="sb-ico">' + U.icon('out',19) + '</span><span class="sb-txt">قفل صندوق / خروج</span></button></div>', (el, close) => { U.$('#shPw', el).addEventListener('click', () => { close(); TY.md.password(); }); U.$('#shOut', el).addEventListener('click', () => { close(); A.logout(); }); });
   });
 }
 let bound = false;
@@ -229,7 +232,7 @@ document.addEventListener('keydown', e => {
 });
 
 S.load();
-if (TY.api && TY.api.on) { if (!TY.api.hasToken()) S.ses.set(null); else TY.api.pull().then(() => A.refresh()).catch(() => {}); }
+if (TY.api && TY.api.on) { if (!TY.api.hasToken()) S.ses.set(null); else TY.api.pull().then(() => A.refresh()).catch(e => { if (e.status === 401) A.logout(); }); }
 if (!S.state.uiRev) { S.state.uiRev = 2; S.state.settings.theme = 'light'; S.state.settings.shortcuts = false; S.save(); }
 A.apply();
 setInterval(() => { if (document.hidden || !S.user()) return; const c = U.$('#clock'); if (c) c.textContent = U.jalaliFull(Date.now()) + ' · ' + U.time(Date.now()); }, 30000);
