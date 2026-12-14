@@ -177,4 +177,4 @@ html,body{overflow-x:clip}                                   /* clip: برخلا
   .tt1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
   .tbact{flex-shrink:0}
 }
-@media(max-width:640px){ .strip{display:none} }   /* نوار تزئینی انبار روی موبایل بریده نمایش داده می‌شد */
+@media(max-width:640px){ .strip{height:72px;margin-bottom:8px} }

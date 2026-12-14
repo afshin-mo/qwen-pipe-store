@@ -15,6 +15,7 @@ js/   (همه روی شیء سراسری TY)
   views-admin.js (TY.v)  accounting, installers, reports, settings, users, categories
   ops.js         (TY.v.ops)  خرید، انبارگردانی، کاردکس، هزینه/سود خالص
   audit.js       (TY.v.audit + TY.md.password)  گزارش فعالیت و تغییر رمز
+  jdate.js       (TY.jd)  تبدیل شمسی/میلادی + انتخابگر تاریخ خودکار روی input[type=date] (value همچنان ISO میلادی)
   api.js (TY.api) حالت سرور؛ فقط وقتی فعال است که localStorage.ty_api ست باشد (?api=1)
   app.js (TY.app) PAGES، سایدبار، مسیریابی hash، کیبورد، ورود
 backend/src
@@ -32,6 +33,7 @@ tests/  run-all.sh  e2e/*.py        docs/  این مستندات        Dockerfi
 - نگاشت نام‌ها (state ↔ DB): `cat↔cat_id, min↔min_stock, loc↔location, disc↔disc_pct, limit↔debt_limit, group↔kind, pid↔product_id, customerId↔customer_id`. نگاشت در `state.js` (خواندن) و `master.js`/`state.js import` (نوشتن).
 - زمان‌ها در رابط ms، در DB `TIMESTAMP`؛ `checks.due` به‌صورت ms (`BIGINT`).
 - دسترسی‌ها: `pos discount stock catalog checks reports admin`؛ نقش `admin` همه را دارد. JWT شامل `{id,name,role,perms,tv}` است؛ **middleware در هر درخواست کاربر را از DB می‌خواند**: نقش/دسترسی تازه از DB می‌آید و اگر کاربر حذف شده یا `tv` توکن ≠ `users.tv` باشد ۴۰۱ می‌شود. هر تغییر رمز (خود کاربر یا ریست مدیر) `tv` را +۱ می‌کند. `import` نسخهٔ `tv` کاربران موجود را حفظ می‌کند.
+- **دسترسی (قانون):** منبع حقیقت `backend/src/perm.js` (`has/hasAny/filterState`)؛ `js/store.js` (`S.VIRT`, `S.can`) آینهٔ آن برای نمایش است. هر endpoint جدید **باید** `can(...)`/`canAny(...)` صریح داشته باشد و در ماتریس `smoke.js` (آرایهٔ `ROUTES`) اضافه شود؛ هر collection جدید در `state.js` باید در `filterState` محدود شود. در رابط، چیزی که کاربر نباید ببیند با `data-perm="cost"` یا `"a|b"` علامت می‌خورد (`js/guard.js` آن را `hidden` می‌کند) یا اصلاً رندر نمی‌شود؛ **هرگز `disabled`**. دسترسی مشتق جدید = یک خط در هر دو `VIRTUAL`/`S.VIRT`.
 - **Audit:** `audit(c, user, action, entity, id, detail)` در `app.js` تعریف و به ماژول‌ها تزریق می‌شود؛ داخل تراکنش صدا بزن تا با خود عملیات اتمی باشد. کلیدهای `action` به‌صورت `گروه.عمل` (`invoice.cancel`, `product.price`, …) و برچسب فارسی در `js/audit.js` (`LBL`)؛ رویداد جدید = یک خط audit + یک برچسب.
 
 ## جریان همگام‌سازی (حالت سرور) — مهم‌ترین بخش
@@ -62,7 +64,9 @@ tests/  run-all.sh  e2e/*.py        docs/  این مستندات        Dockerfi
 10. حذف کالا = `active=false`؛ در `GET /api/state` فقط فعال‌ها می‌آیند.
 11. **موبایل (≤۹۰۰px):** عنصر `fixed` بیرون از لبه (مثل سایدبار بسته) باید `visibility:hidden` باشد وگرنه عرض layout viewport بزرگ می‌شود و کل صفحه کج می‌شود. گرید داخل مودال باید `minmax(0,1fr)` و `min-width:0` داشته باشد. ورود باید در `100dvh` جا شود (تست 09).
 12. مهاجرت‌ها فقط افزایشی‌اند: ستون جدید = `ALTER TABLE … ADD COLUMN IF NOT EXISTS` در انتهای `schema.sql` (دیتابیس مستقرشده با `CREATE IF NOT EXISTS` ستون جدید نمی‌گیرد).
-13. در shell: متن فارسی را با `cut/head -c` نبر؛ با Python یا `sed -n` بخوان.
+13. **ویژگی‌های `data-*` هم می‌توانند تداخل کنند:** `data-p` هم برای بازهٔ گزارش و هم چاپ فاکتور استفاده شده بود و کلیک بازه چاپ را باز می‌کرد. هر دکمه/گروه دکمه نام یکتا بگیرد (`data-pi` چاپ فاکتور). selectorها را به کانتینر خودشان محدود کن (`#rP [data-p]`).
+14. **جستجو:** همیشه `U.match(متن, عبارت)` (نه `includes`) تا ارقام فارسی/لاتین و ترتیب کلمات مهم نباشد.
+15. در shell: متن فارسی را با `cut/head -c` نبر؛ با Python یا `sed -n` بخوان.
 
 ## استقرار
 Docker (`Dockerfile`): فقط `index.html css js backend/src` در تصویر است؛ سرور رابط را سرو می‌کند (`/`, `/css`, `/js`). مهاجرت جدول‌ها هنگام شروع سرور (افزایشی). جزئیات: `DEPLOY.md`.

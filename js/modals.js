@@ -140,9 +140,9 @@ M.productDrawer = p => {
   const icons = {in:'down', sale:'up', return:'undo', adjust:'refresh', out:'up'};
   const pct = U.clamp(p.stock / Math.max(1, p.min * 3) * 100, 2, 100);
   const cls = p.stock <= 0 ? 'dan' : p.stock < p.min ? 'war' : '';
-  const prices = [['قیمت خرید', p.cost], ['نرخ همکار', p.trade], ['مصرف‌کننده', p.retail]]
+  const prices = [S.can('cost') ? ['قیمت خرید', p.cost] : null, S.can('trade') ? ['نرخ همکار', p.trade] : null, ['مصرف‌کننده', p.retail]].filter(Boolean)
     .map(x => '<div class="row" style="flex-direction:column;align-items:flex-start;gap:1px"><span class="fa xs">' + x[0] + '</span><b style="font-size:12.5px">' + U.money(x[1]) + '</b></div>').join('');
-  const margin = '<div class="row" style="flex-direction:column;align-items:flex-start;gap:1px"><span class="fa xs">حاشیه سود</span><b style="font-size:12.5px">'
+  const margin = !S.can('cost') ? '' : '<div class="row" style="flex-direction:column;align-items:flex-start;gap:1px"><span class="fa xs">حاشیه سود</span><b style="font-size:12.5px">'
     + U.pct((p.retail - p.cost) / Math.max(1, p.cost) * 100) + '</b></div>';
   const hist = mv.length ? mv.map(m => {
     const col = m.qty >= 0 ? 'var(--acc)' : 'var(--dan)';
@@ -247,10 +247,10 @@ M.customerDrawer = c => {
       + '<b class="sm">فاکتورها (' + U.num(invs.length) + ')</b>' + (invRows || '<div class="empty sm">فاکتوری ندارد</div>')
       + (chs.length ? '<div class="hr"></div><b class="sm">چک‌ها</b>' + chRows : '')
       + (pays.length ? '<div class="hr"></div><b class="sm">تسویه‌های نقدی</b>' + payRows : ''),
-    foot: '<button class="btn pri s" data-p>' + U.icon('cart',14) + ' فاکتور جدید</button>'
-      + '<button class="btn s" data-s ' + (c.debt <= 0 ? 'disabled' : '') + '>تسویه</button>'
-      + '<button class="btn s" data-e>' + U.icon('pen',14) + '</button>'
-      + '<button class="btn dan s" data-d>' + U.icon('trash',14) + '</button>',
+    foot: '<button class="btn pri s" data-p data-perm="pos">' + U.icon('cart',14) + ' فاکتور جدید</button>'
+      + '<button class="btn s" data-s data-perm="checks" ' + (c.debt <= 0 ? 'disabled' : '') + '>تسویه</button>'
+      + '<button class="btn s" data-e data-perm="discount|catalog">' + U.icon('pen',14) + '</button>'
+      + '<button class="btn dan s" data-d data-perm="discount|catalog">' + U.icon('trash',14) + '</button>',
     mount: (el, close) => {
       U.$$('[data-i]', el).forEach(b => b.addEventListener('click', () => { close(); M.invoice(b.dataset.i); }));
       U.$('[data-p]', el).addEventListener('click', () => {

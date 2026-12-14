@@ -52,7 +52,7 @@ module.exports = (app, { q, tx, can, wrap, Err, uid, r2, bcrypt, audit }) => {
   }));
 
   /* مشتری و تأمین‌کننده */
-  app.get('/api/customers', wrap(async (req, res) => res.json((await q('SELECT * FROM customers ORDER BY name')).rows)));
+  app.get('/api/customers', can('customers'), wrap(async (req, res) => res.json((await q('SELECT * FROM customers ORDER BY name')).rows)));
   app.post('/api/customers', can('discount'), wrap(async (req, res) => {
     const b = req.body; if (!b.name) throw new Err('نام الزامی است.'); const id = uid('cu');
     await q('INSERT INTO customers(id,name,trade,phone,disc_pct,debt_limit) VALUES($1,$2,$3,$4,$5,$6)', [id, b.name, b.trade, b.phone, b.discPct || 0, b.debtLimit || 0]); res.status(201).json({ id });

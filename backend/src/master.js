@@ -1,7 +1,7 @@
 /* اطلاعات پایه: کالا، دسته‌بندی، مشتری، تأمین‌کننده، کاربر، تنظیمات — ثبت/ویرایش (upsert) و حذف */
-module.exports = (app, { q, tx, wrap, Err, bcrypt, audit }) => {
-  const isAdmin = u => u.role === 'admin' || u.perms.includes('admin');
-  const need = (...ps) => (req, res, next) => (isAdmin(req.user) || ps.some(p => req.user.perms.includes(p))) ? next() : next(new Err('دسترسی ندارید.', 403));
+module.exports = (app, { q, tx, wrap, Err, bcrypt, audit, P }) => {
+  const isAdmin = u => P.has(u, 'admin');
+  const need = (...ps) => (req, res, next) => P.hasAny(req.user, ...ps) ? next() : next(new Err('دسترسی ندارید.', 403));
   const DEFAULTS = { storeName: 'فروشگاه', phone: '', address: '', footer: '', vat: 10, shortcuts: true, theme: 'light', sound: true, autoPrint: false, paper: 'a4', openingCash: 0 };
   const upsert = async (c, table, id, cols, vals) => {                 // ابتدا UPDATE؛ اگر ردیفی نبود INSERT (سازگار با هر PostgreSQL)
     const set = cols.map((k, i) => `${k}=$${i + 2}`).join(',');
@@ -11,7 +11,7 @@ module.exports = (app, { q, tx, wrap, Err, bcrypt, audit }) => {
   const txr = f => wrap(async (req, res) => { await tx(c => f(c, req)); res.json({ ok: true }); });
   const n = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 
-  app.put('/api/products/:id', need('catalog', 'stock'), txr(async (c, { params: { id }, body: b, user }) => {
+  app.put('/api/products/:id', need('catalog'), txr(async (c, { params: { id }, body: b, user }) => {
     if (!b.code || !b.name || !b.unit) throw new Err('کد، نام و واحد الزامی است.');
     const old = (await c.query('SELECT name,cost,trade,retail FROM products WHERE id=$1', [id])).rows[0], exists = !!old;
     await upsert(c, 'products', id, ['code', 'name', 'brand', 'size', 'cat_id', 'unit', 'branch', 'min_stock', 'cost', 'trade', 'retail', 'location', 'active'],

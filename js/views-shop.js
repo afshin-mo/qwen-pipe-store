@@ -15,7 +15,7 @@ labels.push(U.monthName(r.getTime()));total.push(U.sum(inv,i=>i.total))}
 return{labels,total}};
 function invRows(){
 let l=S.state.invoices.slice();
-if(D.q){const q=U.norm(D.q);l=l.filter(i=>U.norm(i.no+' '+i.customerName).includes(q))}
+if(D.q){const q=U.norm(D.q);l=l.filter(i=>U.match(i.no+' '+i.customerName, q))}
 l.sort((a,b)=>D.sort==='amount'?b.total-a.total:b.ts-a.ts);
 return l.slice(0,7);
 }
@@ -44,7 +44,7 @@ const ch=yest?(tt-yest)/yest*100:0,low=S.low(),pend=S.pend(),near=S.near(),nb=ne
 const catVals=S.state.categories.map(c=>U.sum(S.state.products.filter(p=>p.cat===c.id),p=>p.stock*p.cost));
 const chkVals=pend.slice(0,7).map(c=>c.amount);
 const lowVals=low.slice(0,7).map(p=>Math.max(1,p.min-p.stock));
-const tile=(icon,label,val,unit,sub,id)=>'<div class="st'+(id?' click':'')+'"'+(id?' id="'+id+'"':'')+'>'
+const tile=(icon,label,val,unit,sub,id,pm)=>'<div class="st'+(id?' click':'')+'"'+(id?' id="'+id+'"':'')+(pm?' data-perm="'+pm+'"':'')+'>'
 +'<div class="l">'+U.icon(icon,16)+' '+label+'</div><div class="val"><span data-cu="'+val+'"'+(unit==='num'?' data-f="num"':'')+'>۰</span> <small>'+(unit==='num'?'قلم':'تومان')+'</small></div>'
 +'<div class="s">'+sub+'</div><div class="mini" id="m-'+icon+'"></div></div>';
 root.innerHTML='<div class="card hero"><div class="hero-t"><h2>خوش آمدید، '+U.esc(u.name)+'</h2>'
@@ -57,18 +57,18 @@ root.innerHTML='<div class="card hero"><div class="hero-t"><h2>خوش آمدید
 +'<div class="ca"><span class="chip">'+U.icon('cal',13)+' '+U.monthName(Date.now())+'</span>'
 +'<button class="ib" id="dRefresh" title="بازخوانی">'+U.icon('refresh',16)+'</button></div></div>'
 +'<div class="stats">'
-+tile('chart','فروش خالص امروز',tt,'money','<span class="bg '+(ch>=0?'ok':'dan')+'">'+U.icon(ch>=0?'upR':'downR',11)+' '+U.pct(Math.abs(ch))+'</span> '+U.num(ti.length)+' فاکتور')
-+tile('box','ارزش موجودی انبار',S.value(),'money',U.num(S.state.products.length)+' قلم در ۴ سالن')
-+tile('ledger','چک‌های در جریان',U.sum(pend,c=>c.amount),'money',U.num(pend.length)+' فقره'+(nb?' · <span class="bg '+nb.c+'">'+nb.t+'</span>':''))
++tile('chart','فروش خالص امروز',tt,'money','<span class="bg '+(ch>=0?'ok':'dan')+'">'+U.icon(ch>=0?'upR':'downR',11)+' '+U.pct(Math.abs(ch))+'</span> '+U.num(ti.length)+' فاکتور',null,'sales')
++tile('box','ارزش موجودی انبار',S.value(),'money',U.num(S.state.products.length)+' قلم در ۴ سالن',null,'cost')
++tile('ledger','چک‌های در جریان',U.sum(pend,c=>c.amount),'money',U.num(pend.length)+' فقره'+(nb?' · <span class="bg '+nb.c+'">'+nb.t+'</span>':''),null,'checks|reports')
 +tile('alert','اقلام رو به اتمام',low.length,'num','کمتر از نقطه سفارش · بررسی انبار ←','dLow')
 +'</div></div>'
-+'<div class="g2"><div class="card"><div class="ch"><div><div class="ct">روند فروش</div><div class="cs">مجموع فروش هر بازه (تومان)</div></div>'
++'<div class="g2" data-perm="sales"><div class="card"><div class="ch"><div><div class="ct">روند فروش</div><div class="cs">مجموع فروش هر بازه (تومان)</div></div>'
 +'<div class="ca"><div class="seg" id="dMode"><button class="'+(D.mode==='week'?'on':'')+'" data-m="week">هفتگی</button>'
 +'<button class="'+(D.mode==='month'?'on':'')+'" data-m="month">ماهانه</button></div></div></div>'
 +'<div class="cb"><div class="chart" id="dCaps"></div></div></div>'
 +'<div class="card"><div class="ch"><div><div class="ct">سهم گروه‌های کالایی</div><div class="cs">درآمد ۳۰ روز اخیر</div></div></div>'
 +'<div class="cb" id="dDonut"></div></div></div>'
-+'<div class="card"><div class="ch"><div><div class="ct">آخرین فاکتورهای ثبت‌شده</div><div class="cs">مشاهده، چاپ یا تغییر وضعیت</div></div>'
++'<div class="card" data-perm="sales"><div class="ch"><div><div class="ct">آخرین فاکتورهای ثبت‌شده</div><div class="cs">مشاهده، چاپ یا تغییر وضعیت</div></div>'
 +'<div class="ca"><div class="sb" style="min-width:190px">'+U.icon('search',15)+'<input class="in" id="dQ" placeholder="جستجوی فاکتور…" value="'+U.esc(D.q)+'"></div>'
 +'<button class="btn s" id="dSort">'+U.icon('sort',14)+' '+(D.sort==='date'?'جدیدترین':'بیشترین مبلغ')+'</button>'
 +'<button class="btn s" id="dAll">همه فاکتورها</button></div></div>'
@@ -105,7 +105,7 @@ q.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();q.valu
 const P=TY.pos={q:'',cat:'all',tier:'retail',cust:'walkin',cart:[],disc:0,pay:'card',cmode:'check',check:{sayadi:'',bank:'ملت',due:'',drawer:''},sort:'def',act:0,tab:'i',note:'',recv:0};
 const cu=()=>P.cust==='walkin'?null:S.cust(P.cust);
 const list=()=>{let l=S.state.products.filter(p=>P.cat==='all'||p.cat===P.cat);
-if(P.q){const q=U.norm(U.toEn(P.q));l=l.filter(p=>U.norm(p.name+' '+p.brand+' '+p.code+' '+p.size).includes(q))}
+if(P.q){const q=U.norm(U.toEn(P.q));l=l.filter(p=>U.match(p.name+' '+p.brand+' '+p.code+' '+p.size, q))}
 if(P.sort==='cheap')l=[...l].sort((a,b)=>S.price(a,P.tier,a.unit)-S.price(b,P.tier,b.unit));
 else if(P.sort==='exp')l=[...l].sort((a,b)=>S.price(b,P.tier,b.unit)-S.price(a,P.tier,a.unit));
 else if(P.sort==='stock')l=[...l].sort((a,b)=>b.stock-a.stock);
@@ -118,8 +118,8 @@ const short=()=>P.pay==='cash'&&P.recv>0&&P.recv<tot().total;
 V.pos={render(root){TY.app._charts=null;
 if(P.cust!=='walkin'&&!S.cust(P.cust))P.cust='walkin';
 root.innerHTML='<div class="hd"><div><h2>فروش سریع (POS)</h2><div class="sub">جستجو یا اسکن بارکد، افزودن با Enter، ثبت با F9</div></div>'
-+'<div class="ha"><div class="seg" id="tier"><button class="'+(P.tier==='retail'?'on':'')+'" data-t="retail">مصرف‌کننده</button>'
-+'<button class="'+(P.tier==='trade'?'on':'')+'" data-t="trade" '+(S.can('discount')?'':'disabled')+'>نرخ همکار</button></div></div></div>'
++'<div class="ha"><div class="seg" id="tier" data-perm="discount"><button class="'+(P.tier==='retail'?'on':'')+'" data-t="retail">مصرف‌کننده</button>'
++'<button class="'+(P.tier==='trade'?'on':'')+'" data-t="trade">نرخ همکار</button></div></div></div>'
 +'<div class="seg pmob" id="ptabs" style="width:100%;justify-content:center"><button class="'+(P.tab==='i'?'on':'')+'" data-tab="i">'+U.icon('box',15)+' کالاها</button>'
 +'<button class="'+(P.tab==='c'?'on':'')+'" data-tab="c">'+U.icon('cart',15)+' سبد <span class="cnt" id="tcnt">'+U.num(P.cart.length)+'</span></button></div>'
 +'<div class="pos" data-t="'+P.tab+'">'
@@ -156,7 +156,7 @@ g.innerHTML=l.map((p,i)=>{const pr=S.price(p,P.tier,p.unit),ot=S.price(p,P.tier=
 return '<button class="pcard '+(oos?'oos':'')+' '+(i===P.act?'on':'')+'" data-i="'+i+'" '+(oos?'disabled':'')+'>'
 +'<div class="pn">'+U.esc(p.name)+'</div><div class="pm"><span>'+U.esc(p.size||p.brand||'')+'</span><span class="mono">'+U.esc(p.code)+'</span></div>'
 +'<div class="pp">'+U.fmt(pr)+' <small>ت / '+U.esc(p.unit)+'</small></div>'
-+'<div class="psub">'+(P.tier==='trade'?'آزاد':'همکار')+': '+U.fmt(ot)+(p.branch?' · متری '+U.fmt(Math.round(pr/p.branch)):'')+'</div>'
++(S.can('trade')||p.branch?'<div class="psub">'+(S.can('trade')?(P.tier==='trade'?'آزاد':'همکار')+': '+U.fmt(ot):'')+(p.branch?(S.can('trade')?' · ':'')+'متری '+U.fmt(Math.round(pr/p.branch)):'')+'</div>':'')
 +'<div style="margin-top:auto">'+(oos?'<span class="bg dan">ناموجود</span>':U.stBg(p))+'</div></button>'}).join('');
 em.innerHTML=l.length?'':'<div class="empty"><div style="width:210px">'+art('empty')+'</div><b>کالایی یافت نشد</b><button class="btn s" id="rf">پاک کردن فیلترها</button></div>';
 const rf=U.$('#rf',em);
@@ -193,7 +193,7 @@ return '<div class="ln"><div class="lnt"><div class="lnn">'+U.esc(p.name)+'<smal
 +'<input class="qty" data-q="'+i+'" inputmode="decimal" value="'+U.num1(l.qty)+'">'
 +'<button data-inc="'+i+'">'+U.icon('plus',12)+'</button></div>'
 +(p.branch?'<select class="usel" data-u="'+i+'"><option '+(l.unit==='شاخه'?'selected':'')+'>شاخه</option><option '+(l.unit==='متر'?'selected':'')+'>متر</option></select>':'<span class="bg">'+U.esc(l.unit)+'</span>')
-+'<input class="fee money" data-fee="'+i+'" value="'+U.fmt(l.price)+'" '+(S.can('discount')?'':'disabled')+' title="فی (تومان)">'
++(S.can('discount')?'<input class="fee money" data-fee="'+i+'" value="'+U.fmt(l.price)+'" title="فی (تومان)">':'<b class="fee ro">'+U.fmt(l.price)+'</b>')
 +'<b class="lntot">'+U.fmt(l.price*l.qty)+'</b></div></div>'}).join('');
 const cap=(i,v)=>{const l=P.cart[i],p=S.prod(l.pid),av=S.avail(p,l.unit);
 if(v>av){UI.toast('به سقف موجودی محدود شد.','warn');v=av}
@@ -213,7 +213,7 @@ box.scrollTop=sc;totals(root)};
 const totals=root=>{const el=U.$('#tot',root);if(!el)return;const t=tot(),c=cu();
 el.innerHTML='<div class="tr"><span>جمع اقلام</span><b>'+U.money(t.sub)+'</b></div>'
 +(c?'<div class="tr"><span>تخفیف همکاری ('+U.pct(c.disc)+')</span><b style="color:var(--acc2)">−'+U.fmt(t.auto)+'</b></div>':'')
-+'<div class="tr"><span>تخفیف نقدی</span><input class="in money" id="pdisc" value="'+(P.disc?U.fmt(P.disc):'')+'" placeholder="۰" '+(S.can('discount')?'':'disabled')+'></div>'
++'<div class="tr" data-perm="discount"><span>تخفیف نقدی</span><input class="in money" id="pdisc" value="'+(P.disc?U.fmt(P.disc):'')+'" placeholder="۰"></div>'
 +'<div class="tr"><span>مالیات ('+U.num(S.state.settings.vat)+'٪)</span><b>'+U.fmt(t.vat)+'</b></div>'
 +'<div class="tr gr"><span>قابل پرداخت</span><b>'+U.money(t.total)+'</b></div>';
 UI.money(el);
@@ -342,14 +342,14 @@ if(S.commit(st=>S.apply(st,inv),{sound:'ok'})){UI.toast('فاکتور '+inv.no+'
 /* ---------- انبار ---------- */
 const W=TY.wh={q:'',cat:'all',low:false,sk:'code',sd:1,sel:new Set(),view:'all'};
 const filt=()=>{let l=S.state.products.filter(p=>(W.cat==='all'||p.cat===W.cat)&&(!W.low||p.stock<p.min));
-if(W.q){const q=U.norm(U.toEn(W.q));l=l.filter(p=>U.norm(p.name+' '+p.brand+' '+p.code+' '+p.size).includes(q))}
+if(W.q){const q=U.norm(U.toEn(W.q));l=l.filter(p=>U.match(p.name+' '+p.brand+' '+p.code+' '+p.size, q))}
 const val=p=>W.sk==='name'?p.name:W.sk==='cat'?(S.cat(p.cat)?S.cat(p.cat).name:''):W.sk==='margin'?(p.retail-p.cost)/Math.max(1,p.cost):p[W.sk];
 return l.slice().sort((a,b)=>{const x=val(a),y=val(b);return(typeof x==='string'?x.localeCompare(y,'fa'):x-y)*W.sd})};
 const table=root=>{const body=U.$('#wbody',root);if(!body)return;const l=filt();
 W.sel.forEach(id=>{if(!S.prod(id))W.sel.delete(id)});
-const th=(k,t)=>'<th class="srt" data-s="'+k+'">'+t+' '+(W.sk===k?(W.sd===1?'▲':'▼'):'↕')+'</th>';
+const th=(k,t,pm)=>'<th class="srt" data-s="'+k+'"'+(pm?' data-perm="'+pm+'"':'')+'>'+t+' '+(W.sk===k?(W.sd===1?'▲':'▼'):'↕')+'</th>';
 U.$('#whead',root).innerHTML='<tr><th style="width:34px"><input type="checkbox" id="wall" '+(l.length&&l.every(p=>W.sel.has(p.id))?'checked':'')+'></th>'
-+th('code','کد')+th('name','کالا و برند')+'<th>سایز</th>'+th('cat','گروه')+th('stock','موجودی')+th('trade','همکار')+th('retail','آزاد')+th('margin','سود')+'<th>عملیات</th></tr>';
++th('code','کد')+th('name','کالا و برند')+'<th>سایز</th>'+th('cat','گروه')+th('stock','موجودی')+th('trade','همکار','trade')+th('retail','آزاد')+th('margin','سود','cost')+'<th>عملیات</th></tr>';
 body.innerHTML=l.map(p=>{const c=S.cat(p.cat),m=Math.round((p.retail-p.cost)/Math.max(1,p.cost)*100);
 return '<tr class="cl" data-r="'+p.id+'"><td><input type="checkbox" data-sel="'+p.id+'" '+(W.sel.has(p.id)?'checked':'')+'></td>'
 +'<td><span class="mono">'+U.esc(p.code)+'</span></td>'
@@ -357,13 +357,13 @@ return '<tr class="cl" data-r="'+p.id+'"><td><input type="checkbox" data-sel="'+
 +'<td class="nw">'+U.esc(p.size||'—')+'</td>'
 +'<td><span class="bg"><i class="dot" style="background:'+U.tone(c?c.tone:0)+'"></i>'+U.esc(c?c.name:'')+'</span></td>'
 +'<td>'+U.stBg(p)+(p.branch?'<div class="fa xs">≈ '+U.num1(p.stock*p.branch)+' متر</div>':'')+'</td>'
-+'<td class="m">'+U.fmt(p.trade)+'</td><td class="m">'+U.fmt(p.retail)+'</td>'
-+'<td><span class="bg '+(m>=25?'ok':'')+'">'+U.pct(m)+'</span></td>'
++'<td class="m" data-perm="trade">'+U.fmt(p.trade)+'</td><td class="m">'+U.fmt(p.retail)+'</td>'
++'<td data-perm="cost"><span class="bg '+(m>=25?'ok':'')+'">'+U.pct(m)+'</span></td>'
 +'<td><div class="acts">'+(S.can('stock')?'<button class="ib s" data-adj="'+p.id+'" title="ورود/خروج">'+U.icon('box',13)+'</button>':'')
 +(S.can('catalog')?'<button class="ib s" data-ed="'+p.id+'">'+U.icon('pen',13)+'</button><button class="ib s dan" data-del="'+p.id+'">'+U.icon('trash',13)+'</button>':'')
 +'</div></td></tr>'}).join('')
 ||'<tr><td colspan="10"><div class="empty"><div style="width:210px">'+art('empty')+'</div><b>کالایی مطابق فیلتر نیست</b></div></td></tr>';
-TY.pg.attach(body,'ware');U.$('#wfoot',root).innerHTML='<span>'+U.num(l.length)+' قلم</span><span>ارزش: <b style="color:var(--acc2)">'+U.money(U.sum(l,p=>p.stock*p.cost))+'</b></span>';
+TY.pg.attach(body,'ware');U.$('#wfoot',root).innerHTML='<span>'+U.num(l.length)+' قلم</span><span data-perm="cost">ارزش: <b style="color:var(--acc2)">'+U.money(U.sum(l,p=>p.stock*p.cost))+'</b></span>';
 const bk=U.$('#wbulk',root);
 bk.innerHTML=W.sel.size?'<div class="bulk">'+U.icon('check',14)+' '+U.num(W.sel.size)+' قلم انتخاب شده '
 +(S.can('catalog')?'<button class="btn dan s" id="bdel">حذف</button>':'')+'<button class="btn gh s" id="bclr">لغو</button></div>':'';
@@ -408,8 +408,8 @@ U.$('#wcat',root).addEventListener('click',()=>TY.app.go('categories'));
 U.$('#wpr',root).addEventListener('click',()=>TY.pr.open('inventory',null));
 const wn=U.$('#wnew',root);if(wn)wn.addEventListener('click',()=>M().product());
 U.$('#wcsv',root).addEventListener('click',()=>{
-const rows=[['کد','کالا','برند','سایز','گروه','واحد','موجودی','حداقل','خرید','همکار','آزاد','محل']];
-filt().forEach(p=>rows.push([p.code,p.name,p.brand,p.size,S.cat(p.cat)?S.cat(p.cat).name:'',p.unit,p.stock,p.min,p.cost,p.trade,p.retail,p.loc]));
+const cs=S.can('cost'),tr=S.can('trade'),rows=[['کد','کالا','برند','سایز','گروه','واحد','موجودی','حداقل'].concat(cs?['خرید']:[],tr?['همکار']:[],['آزاد','محل'])];
+filt().forEach(p=>rows.push([p.code,p.name,p.brand,p.size,S.cat(p.cat)?S.cat(p.cat).name:'',p.unit,p.stock,p.min].concat(cs?[p.cost]:[],tr?[p.trade]:[],[p.retail,p.loc])));
 U.download('warehouse-'+U.dateInput(Date.now())+'.csv','\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');
 UI.toast('خروجی CSV دانلود شد.','ok')})}};
 })();

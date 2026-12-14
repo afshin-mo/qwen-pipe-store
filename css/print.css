@@ -6,8 +6,8 @@
 .hero-t{flex:1;min-width:230px}.hero-t h2{font-size:23px}.hero-t .sub{font-size:12px;color:var(--fa);margin-top:5px}
 .hero-a{display:flex;gap:9px;flex-wrap:wrap}.hero-art{width:330px;flex:none;color:var(--mu)}
 @media(max-width:1150px){.hero-art{width:250px}}@media(max-width:820px){.hero-art{display:none}.hero{padding:16px}}
-.strip{height:78px;display:flex;justify-content:center;align-items:center;margin-bottom:16px;color:var(--mu);overflow:hidden}
-.strip svg{max-width:560px}
+.strip{height:96px;display:flex;justify-content:center;align-items:center;margin-bottom:14px;color:var(--mu);overflow:hidden}
+.strip svg{height:100%;width:auto;max-width:100%}      /* کل تصویر دیده شود (قبلاً با عرض ۵۶۰px بریده می‌شد) */
 
 /* ===== کاشی‌ها ===== */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
@@ -188,4 +188,20 @@
   .psc{overflow:visible;padding-inline-end:0}
   .psv{order:-1}                                      /* پیش‌نمایش بالا، تنظیمات پایین */
   .pst{max-height:44vh;padding:12px}
+}
+
+/* دسته‌بندی: دکمه‌های عملیات در یک گروه؛ روی موبایل در خط دوم */
+.cat .cnm{flex:1;min-width:0;font-size:13px}.cacts{display:flex;gap:6px;flex:none}
+@media(max-width:640px){
+  .cat{flex-wrap:wrap;gap:8px 10px;padding:12px}
+  .cat .cnm{flex:1 1 0;overflow-wrap:anywhere}
+  .cacts{width:100%;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--line)}
+  .cacts .ib{width:36px;height:36px}
+}
+
+/* موبایل: دکمه‌های چاپ/دانلود ثابت پایین فرم تا لازم نباشد کل تنظیمات را اسکرول کنند */
+@media(max-width:900px){
+  .pacts{position:sticky;bottom:-1px;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0 4px;margin-top:8px;background:var(--sur);border-top:1px solid var(--line)}
+  .pacts #pPrint{grid-column:1/-1}
+  .pacts .bl{margin:0}
 }

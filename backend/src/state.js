@@ -1,5 +1,5 @@
 /* پل بین رابط (که یک «state» واحد دارد) و دیتابیس رابطه‌ای: خواندن کل state و وارد کردن داده‌های اولیه */
-module.exports = (app, { q, tx, can, wrap, Err, bcrypt, audit }) => {
+module.exports = (app, { q, tx, can, wrap, Err, bcrypt, audit , P }) => {
   const ms = t => (t ? new Date(t).getTime() : null), N = v => (v == null ? v : +v), J = t => { try { return JSON.parse(t) || []; } catch { return []; } };
 
   app.get('/api/state', wrap(async (req, res) => {
@@ -8,7 +8,7 @@ module.exports = (app, { q, tx, can, wrap, Err, bcrypt, audit }) => {
     const lines = await all('invoice_lines', 'ORDER BY id'), by = {};
     lines.forEach(l => { const p = pm[l.product_id] || {}; (by[l.invoice_id] = by[l.invoice_id] || []).push({ sid: l.id, pid: l.product_id, catId: p.cat_id, name: l.name, size: p.size, unit: l.unit, qty: N(l.qty), baseQty: N(l.base_qty), price: N(l.price), cost: N(l.cost) }); });
     const st = (await all('settings'))[0];
-    res.json({
+    const full = {
       version: req.query.v ? +req.query.v : undefined,
       products: prods.map(p => ({ id: p.id, code: p.code, name: p.name, brand: p.brand, size: p.size, cat: p.cat_id, unit: p.unit, branch: N(p.branch), stock: N(p.stock), min: N(p.min_stock), cost: N(p.cost), trade: N(p.trade), retail: N(p.retail), loc: p.location })),
       categories: (await all('categories')).map(c => ({ id: c.id, name: c.name, tone: c.tone })),
@@ -22,7 +22,8 @@ module.exports = (app, { q, tx, can, wrap, Err, bcrypt, audit }) => {
       expenses: (await all('expenses')).map(e => ({ id: e.id, ts: ms(e.ts), cat: e.cat, amount: N(e.amount), note: e.note })),
       settings: { ...require('./master').DEFAULTS, ...(st ? JSON.parse(st.data) : {}) },
       seq: +(await q("SELECT val FROM counters WHERE name='invoice'")).rows[0].val + 1
-    });
+    };
+    res.json(P.filterState(full, req.user));
   }));
 
   /* وارد کردن داده‌های فعلی رابط (localStorage) به دیتابیس؛ فقط مدیر؛ همه‌چیز را جایگزین می‌کند */

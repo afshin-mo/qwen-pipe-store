@@ -58,10 +58,12 @@ app.post('/api/auth/password', wrap(async (req, res) => {
   await tx(async c => { await c.query('UPDATE users SET pass_hash=$1, tv=$2 WHERE id=$3', [bcrypt.hashSync(String(next), 10), tv, u.id]); await audit(c, req.user, 'auth.password', 'user', u.id); });
   res.json({ token: jwt.sign({ ...req.user, tv }, SECRET, { expiresIn: '12h' }) });
 }));
-const can = p => (req, res, next) => (req.user.role === 'admin' || req.user.perms.includes(p)) ? next() : next(new Err('دسترسی ندارید.', 403));
+const P = require('./perm');
+const can = p => (req, res, next) => P.has(req.user, p) ? next() : next(new Err('دسترسی ندارید.', 403));
+const canAny = (...ps) => (req, res, next) => P.hasAny(req.user, ...ps) ? next() : next(new Err('دسترسی ندارید.', 403));
 
 /* ---- کالا ---- */
-app.get('/api/products', wrap(async (req, res) => res.json((await q('SELECT * FROM products WHERE active ORDER BY code')).rows)));
+app.get('/api/products', wrap(async (req, res) => res.json((await q('SELECT * FROM products WHERE active ORDER BY code')).rows.map(p => ({ ...p, cost: P.has(req.user, 'cost') ? p.cost : 0, trade: P.has(req.user, 'trade') ? p.trade : 0 })))));
 app.post('/api/products', can('catalog'), wrap(async (req, res) => {
   const b = req.body; if (!b.code || !b.name || !b.unit) throw new Err('کد، نام و واحد الزامی است.');
   const id = uid('p');
@@ -69,7 +71,7 @@ app.post('/api/products', can('catalog'), wrap(async (req, res) => {
     [id, b.code, b.name, b.brand, b.size, b.catId, b.unit, b.branch || 0, b.min || 0, b.cost || 0, b.trade || 0, b.retail || 0, b.location]);
   res.status(201).json({ id });
 }));
-app.get('/api/products/low', wrap(async (req, res) => res.json((await q('SELECT * FROM products WHERE active AND stock < min_stock ORDER BY stock / GREATEST(min_stock,1)')).rows)));
+app.get('/api/products/low', canAny('stock', 'catalog', 'reports'), wrap(async (req, res) => res.json((await q('SELECT * FROM products WHERE active AND stock < min_stock ORDER BY stock / GREATEST(min_stock,1)')).rows)));
 
 /* ---- فروش: قیمت و موجودی همیشه در سرور محاسبه می‌شود ---- */
 app.post('/api/invoices', can('pos'), wrap(async (req, res) => {
@@ -200,7 +202,7 @@ app.post('/api/stocktake', can('stock'), wrap(async (req, res) => {
   });
   res.json({ changed: n });
 }));
-app.get('/api/movements', wrap(async (req, res) => {
+app.get('/api/movements', can('moves'), wrap(async (req, res) => {
   const c = [], p = [], { productId, type, q: s } = req.query;
   if (productId) { p.push(productId); c.push(`product_id=$${p.length}`); }
   if (type) { p.push(type); c.push(`type=$${p.length}`); }
@@ -226,9 +228,13 @@ app.post('/api/admin/restore', can('admin'), express.json({ limit: '200mb' }), w
 app.get('/api/admin/backups', can('admin'), wrap(async (req, res) => res.json(bk.list())));
 app.post('/api/admin/backups', can('admin'), wrap(async (req, res) => { const n = await bk.save('manual'); if (!n) throw new Err('BACKUP_DIR تنظیم نشده است.', 409); res.json({ name: n }); }));
 app.get('/api/admin/backups/:name', can('admin'), wrap(async (req, res) => { const f = bk.file(req.params.name); if (!f) throw new Err('یافت نشد.', 404); res.download(f); }));
-require('./master')(app, { q, tx, wrap, Err, bcrypt, audit });
-require('./more')(app, { q, tx, can, wrap, Err, uid, r2, bcrypt, audit });
-require('./state')(app, { q, tx, can, wrap, Err, bcrypt, express, audit });
+require('./master')(app, { q, tx, wrap, Err, bcrypt, audit, P });
+require('./more')(app, { q, tx, can, canAny, wrap, Err, uid, r2, bcrypt, audit, P });
+require('./state')(app, { q, tx, can, wrap, Err, bcrypt, express, audit, P });
 
-app.use((e, req, res, next) => res.status(e.status || 500).json({ error: e.status ? e.message : 'خطای داخلی سرور' }));
+/* خطاهای غیرمنتظره (بدون status) در لاگ سرور ثبت می‌شوند؛ پیام داخلی هرگز به کلاینت نمی‌رسد */
+app.use((e, req, res, next) => {
+  if (!e.status) console.error('[500]', req.method, req.path, e);
+  res.status(e.status || 500).json({ error: e.status ? e.message : 'خطای داخلی سرور' });
+});
 module.exports = { app, bcrypt };

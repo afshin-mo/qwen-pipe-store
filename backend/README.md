@@ -33,3 +33,6 @@ Node.js + Express + PostgreSQL
 - `POST /api/auth/password` `{current,next}` — تغییر رمز خود (حداقل ۸ نویسه)؛ همهٔ نشست‌های دیگر باطل می‌شود و توکن تازه برمی‌گردد.
 - هر درخواست، کاربر را از دیتابیس می‌خواند؛ حذف کاربر یا تغییر نقش/دسترسی فوراً اثر می‌کند.
 - `GET /api/admin/audit?page&size&action&user&q&from&to` (فقط مدیر) — رویدادهای ثبت‌شده: ورود، فاکتور/لغو/مرجوعی، قیمت و ویرایش کالا، انبارگردانی، خرید، پرداخت‌ها، چک‌ها، کاربران، تنظیمات، پشتیبان/بازیابی/ورود داده.
+
+## دسترسی‌ها
+دسترسی‌های پایه: `pos discount stock catalog checks reports admin`؛ مشتق‌ها: `cost` (قیمت خرید: catalog/reports)، `profit` (reports)، `trade` (نرخ همکار: discount/catalog/reports)، `sales`، `customers`، `suppliers`، `moves`. فقط نقش `admin` همه‌کاره است. `GET /api/state` و `GET /api/products` داده‌ی بدون دسترسی را **اصلاً نمی‌فرستند**. جدول مسیر↔دسترسی در `src/smoke.js` (ROUTES) مرجع تست است.

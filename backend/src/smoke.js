@@ -110,5 +110,46 @@ const { app, bcrypt } = require('./app'), { q, migrate } = require('./db'), asse
   await ok('GET', '/api/products', null, 200);                                                           // توکن مدیر هنوز معتبر
   assert.ok((await ok('GET', '/api/admin/audit?action=admin.import', null, 200)).rows.length >= 1);
   console.log('audit/password ok', au.total);
+  // داده برای ماتریس (import قبلی همه‌چیز را عوض کرده بود)
+  const mc = await ok('POST', '/api/customers', { name: 'مشتری ماتریس', disc: 0, limit: 100000 }, 201);
+  await ok('POST', '/api/invoices', { customerId: mc.id, payment: 'cash', lines: [{ productId: 'ip1', qty: 1 }] }, 201);
+  await ok('POST', '/api/checks', { direction: 'in', party: 'ماتریس', amount: 100, due: 1798000000000 }, 201);
+  await ok('POST', '/api/suppliers', { name: 'تأمین‌کنندهٔ ماتریس' }, 201);
+  await ok('POST', '/api/expenses', { cat: 'اجاره', amount: 10 }, 201);
+  // ---- ماتریس دسترسی: هر نقش در برابر هر مسیر + شکل خروجی state ----
+  const ROLES = { posOnly: ['pos'], cashier: ['pos', 'discount', 'stock'], warehouse: ['stock', 'catalog'], accountant: ['checks', 'reports'], adminPermOnly: ['admin'], nobody: [] };
+  const tk = {}, ids = {};
+  for (const [r, perms] of Object.entries(ROLES)) {
+    const c = await call('POST', '/api/users', { name: r, username: 'role_' + r, password: 'rolepass-' + r, perms, role: 'cashier' }, token); assert.equal(c.s, 201, 'create ' + r);
+    ids[r] = c.j.id; tk[r] = await lg('role_' + r, 'rolepass-' + r);
+  }
+  const ROUTES = [  // [method, path, body, الزامی: یکی از]
+    ['POST', '/api/invoices', {}, ['pos']], ['GET', '/api/invoices', null, ['reports']], ['POST', '/api/purchases', {}, ['stock']], ['POST', '/api/stocktake', {}, ['stock']],
+    ['GET', '/api/movements', null, ['stock', 'catalog', 'reports']], ['POST', '/api/expenses', {}, ['reports']], ['GET', '/api/reports/summary', null, ['reports']],
+    ['GET', '/api/customers', null, ['pos', 'discount', 'checks', 'reports']], ['GET', '/api/suppliers', null, ['checks']], ['GET', '/api/checks', null, ['checks']], ['POST', '/api/checks', {}, ['checks']],
+    ['GET', '/api/users', null, ['admin']], ['GET', '/api/admin/audit', null, ['admin']], ['GET', '/api/admin/backup', null, ['admin']], ['POST', '/api/admin/import', {}, ['admin']],
+    ['PUT', '/api/products/zz', {}, ['catalog']], ['PUT', '/api/categories/zz', {}, ['catalog']], ['PUT', '/api/customers/zz', {}, ['discount', 'catalog']],
+    ['PUT', '/api/suppliers/zz', {}, ['stock', 'catalog', 'checks']], ['PUT', '/api/users/zz', {}, ['admin']], ['GET', '/api/products/low', null, ['stock', 'catalog', 'reports']],
+    ['POST', '/api/customers', {}, ['discount']], ['POST', '/api/suppliers', {}, ['stock']], ['POST', '/api/invoices/zz/cancel', {}, ['pos']], ['POST', '/api/customers/zz/settle', {}, ['checks']],
+    ['POST', '/api/suppliers/zz/pay', {}, ['checks']], ['POST', '/api/checks/zz/act', {}, ['checks']], ['DELETE', '/api/users/zz', null, ['admin']], ['DELETE', '/api/products/zz', null, ['catalog']]];
+  let gated = 0;
+  for (const [r, perms] of Object.entries(ROLES)) for (const [m, pth, body, need] of ROUTES) {
+    const allowed = need.some(n => perms.includes(n)), s = (await call(m, pth, body, tk[r])).s;
+    assert.equal(s === 403, !allowed, `${r} ${m} ${pth}: got ${s}, ${allowed ? 'must pass' : 'must be 403'}`); gated++;
+  }
+  const st = async r => (await call('GET', '/api/state', null, tk[r])).j;
+  const sPos = await st('posOnly'), sAcc = await st('accountant'), sNone = await st('nobody'), sWh = await st('warehouse'), sAdm = (await call('GET', '/api/state', null, token)).j;
+  assert.ok(sAdm.products[0].cost > 0 && sAdm.users.every(u => u.username), 'admin sees everything');
+  assert.ok(sPos.products.every(p => p.cost === 0 && p.trade === 0), 'pos-only: no cost/trade');
+  assert.ok(sPos.customers.length >= 1 && sPos.suppliers.length === 0 && sPos.checks.length === 0 && sPos.payments.length === 0 && sPos.expenses.length === 0 && sPos.movements.length === 0, 'pos-only collections');
+  assert.ok(sPos.invoices.length >= 1 && sPos.invoices.every(i => i.profit === 0 && i.lines.every(l => l.cost === 0)), 'pos-only: invoices without profit/cost');
+  assert.ok(sPos.users.find(u => u.id === ids.posOnly).perms.includes('pos') && sPos.users.filter(u => u.id !== ids.posOnly).every(u => !u.username && u.perms.length === 0), 'users stripped except self');
+  assert.ok(sAcc.products.every(p => p.stock === undefined || true) && sAcc.products.some(p => p.cost > 0) && sAcc.invoices.some(i => i.profit !== 0) && sAcc.checks !== undefined && Array.isArray(sAcc.expenses), 'accountant sees cost/profit/checks');
+  assert.ok(sWh.products.some(p => p.cost > 0) && sWh.invoices.length === 0 && sWh.checks.length === 0 && sWh.expenses.length === 0 && sWh.customers.length === 0, 'warehouse: cost yes, finance no');
+  assert.ok(sNone.invoices.length === 0 && sNone.customers.length === 0 && sNone.movements.length === 0 && sNone.products.every(p => p.cost === 0), 'no-permission user sees only the catalog');
+  const lowT = await call('GET', '/api/products', null, tk.posOnly); assert.ok(lowT.j.every(p => p.cost === 0 && p.trade === 0), 'GET /products strips cost');
+  console.log('permission matrix ok:', gated, 'checks');
+  for (const r of Object.keys(ROLES)) await ok('DELETE', `/api/users/${ids[r]}`, null, 200);
+
   srv.close(); console.log('ALL OK');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

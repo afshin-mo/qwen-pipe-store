@@ -121,9 +121,9 @@ P.bodyHTML = (kind, data, o) => {
     [{t:'شماره'},{t:'تاریخ'},{t:'خریدار'},{t:'تسویه'},{t:'مبلغ',n:1},{t:'وضعیت'}],
     data.rows.map(i=>[i.no,U.jalali(i.ts),i.customerName,U.payTx(i.payment),f(i.total),{final:'قطعی',returned:'برگشتی',cancelled:'لغو'}[i.status]]),
     [['جمع فروش',U.money(data.total)],['نقد/کارت',U.money(data.cash)],['چکی/نسیه',U.money(data.credit)],['سود ناخالص',U.money(data.profit)]]);
-  if (kind === 'inventory') return tableDoc(o,'گزارش موجودی انبار','ارزش کل: '+U.money(S.value()),
-    [{t:'کد'},{t:'کالا'},{t:'موجودی',n:1},{t:'حداقل',n:1},{t:'قیمت خرید',n:1},{t:'ارزش',n:1}],
-    S.state.products.map(p=>[p.code,p.name,n1(p.stock)+' '+p.unit,U.num(p.min),f(p.cost),f(p.stock*p.cost)]));
+  if (kind === 'inventory') { const cs = S.can('cost'); return tableDoc(o,'گزارش موجودی انبار',cs?'ارزش کل: '+U.money(S.value()):U.num(S.state.products.length)+' قلم',
+    [{t:'کد'},{t:'کالا'},{t:'موجودی',n:1},{t:'حداقل',n:1}].concat(cs?[{t:'قیمت خرید',n:1},{t:'ارزش',n:1}]:[]),
+    S.state.products.map(p=>[p.code,p.name,n1(p.stock)+' '+p.unit,U.num(p.min)].concat(cs?[f(p.cost),f(p.stock*p.cost)]:[]))); }
   if (kind === 'checks') return tableDoc(o,'دفتر چک‌های صیادی',U.num(S.state.checks.length)+' فقره',
     [{t:'شناسه صیادی'},{t:'نوع'},{t:'طرف حساب'},{t:'بانک'},{t:'سررسید'},{t:'مبلغ',n:1},{t:'وضعیت'}],
     S.state.checks.slice().sort((a,b)=>a.due-b.due).map(c=>[U.say(c.sayadi),c.direction==='in'?'دریافتی':'پرداختی',c.party,c.bank,U.jalali(c.due),f(c.amount),U.chTx(c.status)]));
@@ -162,14 +162,14 @@ P.open = (kind, data, over) => {
     title:'استودیوی چاپ', sub:'پیش‌نمایش زندهٔ سند — همان چیزی که چاپ می‌شود', size:'xl',
     body:'<div class="ps"><div class="psc"><h4>کاغذ و مقیاس</h4>'
       + '<div class="psr"><label>نوع کاغذ</label><select class="sel" id="pPaper" style="width:136px">'+paperOpts+'</select></div>'
-      + '<div class="psr"><label>بزرگ‌نمایی</label><input type="range" id="pZoom" min="35" max="150" value="'+Math.round(o.zoom*100)+'"><span class="v" id="pZoomV">'+U.num(Math.round(o.zoom*100))+'٪</span></div>'
+      + '<div class="psr"><label>بزرگ‌نمایی</label><input type="range" id="pZoom" min="20" max="150" value="'+Math.round(o.zoom*100)+'"><span class="v" id="pZoomV">'+U.num(Math.round(o.zoom*100))+'٪</span></div>'
       + '<div class="psr"><label>اندازه قلم</label><input type="range" id="pFont" min="80" max="140" value="'+Math.round(o.font*100)+'"><span class="v" id="pFontV">'+U.num(Math.round(o.font*100))+'٪</span></div>'
       + '<div class="psr"><label>حاشیه mm</label><input type="range" id="pMargin" min="4" max="24" value="'+o.margin+'"><span class="v" id="pMarginV">'+U.num(o.margin)+'</span></div>'
       + '<div class="psr"><label>تعداد نسخه</label><div class="step"><button id="pMinus">'+U.icon('minus',13)+'</button><span id="pCopies">'+U.num(o.copies)+'</span><button id="pPlus">'+U.icon('plus',13)+'</button></div></div>'
       + '<h4>اجزای سند</h4>'+toggles+'<div class="hr"></div>'
-      + '<button class="btn pri bl" id="pPrint">'+U.icon('print',16)+' چاپ سند</button>'
+      + '<div class="pacts"><button class="btn pri bl" id="pPrint">'+U.icon('print',16)+' چاپ سند</button>'
       + '<button class="btn bl" id="pHtml">'+U.icon('down',15)+' دانلود HTML</button>'
-      + '<button class="btn gh bl" id="pReset">'+U.icon('refresh',15)+' بازگردانی تنظیمات</button>'
+      + '<button class="btn gh bl" id="pReset">'+U.icon('refresh',15)+' بازگردانی تنظیمات</button></div>'
       + '</div><div class="psv"><div class="pdim" id="pdim"></div>'
       + '<div class="pst"><div class="pwrap" id="pWrap"><div class="paper" id="pPaperBox"><div id="prSheet"></div></div></div></div></div></div>',
     mount: (el, close) => {
@@ -197,10 +197,16 @@ P.open = (kind, data, over) => {
           dim.textContent = pap.t + ' · ' + U.num(pap.w) + (pap.h ? ' × ' + U.num(pap.h) : '') + ' میلی‌متر · ' + U.num(Math.round(o.zoom*100)) + '٪';
         });
       };
-      draw();
+      /* موبایل: پیش‌نمایش خودکار با عرض صفحه جور می‌شود (تا کاربر خودش بزرگ‌نمایی را تغییر ندهد) */
+      const fit = () => {
+        if (!matchMedia('(max-width:900px)').matches || o.zoomUser) return;
+        const avail = el.querySelector('.pst').clientWidth - 24, z = Math.max(.2, Math.min(1.5, avail / Math.round(PAPER[o.paper].w * MM)));
+        o.zoom = Math.round(z * 100) / 100; el.querySelector('#pZoom').value = Math.round(o.zoom * 100); el.querySelector('#pZoomV').textContent = U.num(Math.round(o.zoom * 100)) + '٪';
+      };
+      fit(); draw();
 
-      el.querySelector('#pPaper').onchange = e => { o.paper = e.target.value; draw(); };
-      el.querySelector('#pZoom').oninput = e => { o.zoom = +e.target.value/100; el.querySelector('#pZoomV').textContent = U.num(+e.target.value)+'٪'; draw(); };
+      el.querySelector('#pPaper').onchange = e => { o.paper = e.target.value; fit(); draw(); };
+      el.querySelector('#pZoom').oninput = e => { o.zoomUser = true; o.zoom = +e.target.value/100; el.querySelector('#pZoomV').textContent = U.num(+e.target.value)+'٪'; draw(); };
       el.querySelector('#pFont').oninput = e => { o.font = +e.target.value/100; el.querySelector('#pFontV').textContent = U.num(+e.target.value)+'٪'; draw(); };
       el.querySelector('#pMargin').oninput = e => { o.margin = +e.target.value; el.querySelector('#pMarginV').textContent = U.num(o.margin); draw(); };
       el.querySelector('#pPlus').onclick = () => { o.copies = Math.min(9,o.copies+1); el.querySelector('#pCopies').textContent = U.num(o.copies); };

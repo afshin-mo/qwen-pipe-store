@@ -4,7 +4,9 @@ S.save=()=>{try{localStorage.setItem(S.KEY,JSON.stringify(S.state))}catch(e){if(
 S.reset=()=>{S.state=TY.seed();S.save()};
 S.ses={get:()=>{try{return localStorage.getItem(S.SES)}catch(e){return S._s}},set:id=>{S._s=id;try{id?localStorage.setItem(S.SES,id):localStorage.removeItem(S.SES)}catch(e){}}};
 S.user=()=>S.state.users.find(u=>u.id===S.ses.get())||null;
-S.can=p=>{const u=S.user();return!!u&&(u.role==='admin'||(u.perms||[]).includes(p))};
+/* مشتق‌ها همان backend/src/perm.js هستند؛ تصمیم نهایی همیشه با سرور است و اینجا فقط برای مخفی کردن بخش‌هاست */
+S.VIRT={cost:['catalog','reports'],profit:['reports'],trade:['discount','catalog','reports'],sales:['pos','reports','checks'],customers:['pos','discount','checks','reports'],suppliers:['stock','checks','reports'],moves:['stock','catalog','reports']};
+S.can=p=>{const u=S.user();if(!u)return false;if(u.role==='admin')return true;const ps=u.perms||[];return ps.includes(p)||(S.VIRT[p]||[]).some(x=>ps.includes(x))};
 S.any=p=>!p?true:Array.isArray(p)?p.some(x=>S.can(x)):S.can(p);
 S.commit=(fn,o={})=>{const snap=o.undo?JSON.stringify(S.state):null;
 try{fn(S.state)}catch(e){if(snap)S.state=JSON.parse(snap);TY.ui.toast(o.err||'خطا در اجرای عملیات','error');TY.snd.play('error');return false}

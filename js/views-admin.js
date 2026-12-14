@@ -17,7 +17,7 @@ function checkRow(c) {
         + '<button class="btn s" data-a="spend" data-id="' + c.id + '">خرج</button>'
       : '<button class="btn s" data-a="pay" data-id="' + c.id + '">پاس شد</button>';
   } else {
-    acts = '<button class="ib s" data-e="' + c.id + '">' + U.icon('eye',13) + '</button>';
+    acts = '<button class="ib s" data-e="' + c.id + '" data-perm="discount|catalog">' + U.icon('eye',13) + '</button>';
   }
   return '<tr class="cl" data-c="' + c.id + '">'
     + '<td><span class="mono">' + U.say(c.sayadi) + '</span></td>'
@@ -37,7 +37,7 @@ V.accounting = {render(root) {
   if (A.st !== 'all') cs = cs.filter(c => c.status === A.st);
   if (A.q) {
     const q = U.norm(A.q), digits = U.toEn(A.q).replace(/\D/g, '');
-    cs = cs.filter(c => U.norm(c.party + ' ' + c.bank).includes(q) || (digits && c.sayadi.includes(digits)));
+    cs = cs.filter(c => U.match(c.party + ' ' + c.bank, q) || (digits && c.sayadi.includes(digits)));
   }
   const supLine = S.state.suppliers.map(s => U.esc(s.name.split(' ')[0]) + ' ' + U.compact(s.balance)).join(' · ');
   const statusOpts = ['pending','cleared','bounced','spent','paid','void']
@@ -104,8 +104,8 @@ function crewCard(c) {
     + '<span>بدهی<b style="color:' + debtColor + '">' + U.compact(c.debt) + '</b></span></div>'
     + '<div class="cbl"><span>اعتبار مصرف‌شده از سقف ' + U.compact(c.limit) + '</span><span>' + U.pct(pct) + '</span></div>'
     + '<div class="pr" style="margin-bottom:10px"><i class="' + cls + '" style="width:' + pct + '%"></i></div>'
-    + '<div class="fx"><button class="btn pri s" data-p="' + c.id + '">' + U.icon('cart',13) + ' فاکتور</button>'
-    + '<button class="btn s" data-s="' + c.id + '" ' + (c.debt <= 0 ? 'disabled' : '') + '>تسویه</button>'
+    + '<div class="fx"><button class="btn pri s" data-p="' + c.id + '" data-perm="pos">' + U.icon('cart',13) + ' فاکتور</button>'
+    + '<button class="btn s" data-s="' + c.id + '" data-perm="checks" ' + (c.debt <= 0 ? 'disabled' : '') + '>تسویه</button>'
     + '<button class="ib s" data-e="' + c.id + '">' + U.icon('pen',13) + '</button></div></div>';
 }
 
@@ -117,13 +117,13 @@ V.installers = {render(root) {
   });
   if (I.q) {
     const q = U.norm(I.q);
-    list = list.filter(c => U.norm(c.name + ' ' + c.trade).includes(q));
+    list = list.filter(c => U.match(c.name + ' ' + c.trade, q));
   }
   list.sort((a, b) => I.sort === 'debt' ? b.debt - a.debt : I.sort === 'name' ? a.name.localeCompare(b.name, 'fa') : b.total - a.total);
   const cards = list.map(crewCard).join('')
     || '<div class="card p" style="grid-column:1/-1"><div class="empty">' + U.icon('users',32) + '<b>همکاری یافت نشد</b></div></div>';
   root.innerHTML = '<div class="hd"><div><h2>باشگاه تاسیسات‌کاران</h2><div class="sub">حساب اختصاصی مجریان، تخفیف همکاری و سقف اعتبار پروژه‌ای</div></div>'
-    + '<div class="ha"><button class="btn pri" id="cNew">' + U.icon('plus',16) + ' افزودن همکار</button></div></div>'
+    + '<div class="ha"><button class="btn pri" id="cNew" data-perm="discount|catalog">' + U.icon('plus',16) + ' افزودن همکار</button></div></div>'
     + '<div class="card p" style="margin-bottom:12px"><div class="fx" style="flex-wrap:wrap">'
     + '<div class="sb">' + U.icon('search',16) + '<input class="in" id="cQ" placeholder="نام یا حوزه فعالیت…" value="' + U.esc(I.q) + '"></div>'
     + '<select class="sel" id="cSort" style="width:160px">'
@@ -184,7 +184,7 @@ function delta(cur, prev) {
   return '<span class="bg ' + cls + '">' + U.icon(d >= 0 ? 'upR' : 'downR', 11) + ' ' + U.pct(Math.abs(d)) + '</span>';
 }
 function invRow(i) {
-  const acts = ['<button class="ib s" data-p="' + i.id + '" title="پیش‌نمایش و چاپ">' + U.icon('print',13) + '</button>'];
+  const acts = ['<button class="ib s" data-pi="' + i.id + '" title="پیش‌نمایش و چاپ">' + U.icon('print',13) + '</button>'];
   if (S.can('pos')) acts.push('<button class="ib s" data-dup="' + i.id + '" title="تکرار فاکتور">' + U.icon('refresh',13) + '</button>');
   if (i.status === 'final' && S.can('pos')) acts.push('<button class="ib s" data-r="' + i.id + '" title="برگشت کامل">' + U.icon('undo',13) + '</button>');
   return '<tr class="cl" data-i="' + i.id + '"><td><span class="mono">' + U.esc(i.no) + '</span></td>'
@@ -222,7 +222,7 @@ V.reports = {render(root) {
   let invs = S.state.invoices.filter(r.test).sort((a, b) => b.ts - a.ts);
   if (R.st === 'partial') invs = invs.filter(i => i.partial && i.status === 'final');
   else if (R.st !== 'all') invs = invs.filter(i => i.status === R.st);
-  if (R.q) { const q = U.norm(R.q); invs = invs.filter(i => U.norm(i.customerName + ' ' + i.no).includes(q)); }
+  if (R.q) { const q=U.norm(R.q); invs = invs.filter(i => U.match(i.customerName + ' ' + i.no, q)); }
   const rev = {};
   fin.forEach(i => i.lines.forEach(l => {
     if (!rev[l.pid]) rev[l.pid] = {name: l.name, v: 0};
@@ -334,7 +334,7 @@ V.reports = {render(root) {
     if (e.target.closest('button')) return;
     M.invoice(tr.dataset.i);
   }));
-  U.$$('[data-p]', root).forEach(b => b.addEventListener('click', () => TY.pr.open('invoice', S.inv(b.dataset.p))));
+  U.$$('[data-pi]', root).forEach(b => b.addEventListener('click', () => TY.pr.open('invoice', S.inv(b.dataset.pi))));
   U.$$('[data-dup]', root).forEach(b => b.addEventListener('click', () => M.dup(S.inv(b.dataset.dup))));
   U.$$('[data-r]', root).forEach(b => b.addEventListener('click', () => M.invAct(b.dataset.r, 'returned')));
   U.$$('[data-cu]', root).forEach(tr => {
@@ -522,15 +522,15 @@ V.settings = {render(root) {
 function catRow(c, i, total) {
   const n = S.state.products.filter(p => p.cat === c.id).length;
   const edit = S.can('catalog')
-    ? '<button class="ib s" data-up="' + c.id + '" ' + (i === 0 ? 'disabled' : '') + '>' + U.icon('chevU',12) + '</button>'
+    ? '<span class="cacts"><button class="ib s" data-up="' + c.id + '" ' + (i === 0 ? 'disabled' : '') + '>' + U.icon('chevU',12) + '</button>'
       + '<button class="ib s" data-dn="' + c.id + '" ' + (i === total - 1 ? 'disabled' : '') + '>' + U.icon('chevD',12) + '</button>'
       + '<button class="ib s" data-e="' + c.id + '">' + U.icon('pen',13) + '</button>'
-      + '<button class="ib s dan" data-d="' + c.id + '">' + U.icon('trash',13) + '</button>'
+      + '<button class="ib s dan" data-d="' + c.id + '">' + U.icon('trash',13) + '</button></span>'
     : '';
   return '<div class="cat" draggable="' + S.can('catalog') + '" data-id="' + c.id + '">'
     + '<span class="grip">' + U.icon('grip',15) + '</span>'
     + '<i class="tone" style="background:' + U.tone(c.tone) + '"></i>'
-    + '<b style="flex:1;font-size:13px">' + U.esc(c.name) + '</b>'
+    + '<b class="cnm">' + U.esc(c.name) + '</b>'
     + '<span class="bg">' + U.num(n) + ' کالا</span>' + edit + '</div>';
 }
 

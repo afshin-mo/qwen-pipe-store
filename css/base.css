@@ -43,3 +43,5 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:21px
 .btn kbd,.sb kbd,.chip kbd{display:none!important}
 .ic{flex:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+[hidden]{display:none!important}                  /* بخش‌های بدون دسترسی و مخفی‌شده با data-perm */
+.fee.ro{display:inline-block;padding:0 6px;font-weight:700}

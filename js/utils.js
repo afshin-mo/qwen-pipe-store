@@ -11,7 +11,11 @@ const F='۰۱۲۳۴۵۶۷۸۹',AR='٠١٢٣٤٥٦٧٨٩';
 U.toEn=s=>String(s==null?'':s).replace(/[۰-۹]/g,d=>F.indexOf(d)).replace(/[٠-٩]/g,d=>AR.indexOf(d));
 U.pi=s=>{const t=U.toEn(s).replace(/[^\d-]/g,'');return t?(parseInt(t,10)||0):0};
 U.pf=s=>{const t=U.toEn(s).replace(/٫/g,'.').replace(/[^\d.\-]/g,'');const v=parseFloat(t);return isFinite(v)?v:0};
-U.norm=s=>String(s==null?'':s).replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase().trim();
+/* نرمال‌سازی برای جستجو: ارقام فارسی/عربی → لاتین، ي/ك عربی → ی/ک، حذف اعراب، نیم‌فاصله → فاصله */
+U.norm=s=>String(s==null?'':s).replace(/[۰-۹٠-٩]/g,c=>{const i='۰۱۲۳۴۵۶۷۸۹'.indexOf(c);return i>=0?i:'٠١٢٣٤٥٦٧٨٩'.indexOf(c)})
+  .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[ۀة]/g,'ه').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u200c\u200f\u200e]/g,' ').toLowerCase().replace(/\s+/g,' ').trim();
+/* همهٔ کلمه‌های جستجو باید (به هر ترتیبی) در متن باشند؛ «لوله 25» با «لوله سبز ۲۵» جور می‌شود */
+U.match=(hay,q)=>{const h=U.norm(hay);return U.norm(q).split(' ').every(t=>!t||h.includes(t))};
 const D=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}),
 DF=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',year:'numeric',month:'long',day:'numeric'}),
 DS=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'2-digit',day:'2-digit'}),

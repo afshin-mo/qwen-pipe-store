@@ -87,10 +87,9 @@ function updSide() {
   U.$$('#sbBody .sb-link').forEach(b => {
     const p = PAGES.find(x => x.id === b.dataset.nav); if (!p) return;
     b.classList.toggle('on', A.cur === p.id);
-    const ok = S.any(p.perm); b.classList.toggle('lk', !ok);
-    const w = U.$('.sb-ico', b), want = ok ? p.ic : 'lock';
-    if (w.dataset.k !== want) { w.dataset.k = want; w.innerHTML = U.icon(want, 19); }
+    b.hidden = !S.any(p.perm);                                  // بدون دسترسی: کاملاً مخفی (نه قفل/غیرفعال)
   });
+  U.$$('#sbBody .sb-group').forEach(g => { g.hidden = U.$$('.sb-link', g).every(b => b.hidden); });
   const p = PAGES.find(x => x.id === A.cur) || PAGES[0];
   U.$('#sbStatus').textContent = 'فشار سیستم ' + U.num1(p.bar) + ' بار · انبار نرمال';
   U.$('#sbAv').textContent = U.ini(u.name); U.$('#sbUn').textContent = u.name; U.$('#sbUr').textContent = roleName(u.role);
@@ -118,10 +117,10 @@ function topbar() {
   U.$('#hpBtn').addEventListener('click', help);
 }
 function mnav() {
-  const items = [['dashboard','داشبورد','dash'],['pos','فروش','cart'],['warehouse','انبار','box'],['categories','دسته‌ها','tag']];
+  const items = [['dashboard','داشبورد','dash'],['pos','فروش','cart'],['warehouse','انبار','box'],['categories','دسته‌ها','tag']].filter(x => S.any((PAGES.find(p => p.id === x[0]) || {}).perm));
   U.$('#mnav').innerHTML = items.map(x => '<button class="mi ' + (A.cur === x[0] ? 'on' : '') + '" data-nav="' + x[0] + '">' + U.icon(x[2],19) + '<span>' + x[1] + '</span>' + (x[0] === 'pos' && TY.pos.cart.length ? '<span class="mbadge">' + U.num(TY.pos.cart.length) + '</span>' : '') + '</button>').join('') + '<button class="mi" id="more">' + U.icon('dots',19) + '<span>بیشتر</span></button>';
   U.$('#more').addEventListener('click', () => {
-    const list = PAGES.map((p, i) => '<button class="sb-link ' + (A.cur === p.id ? 'on' : '') + ' ' + (S.any(p.perm) ? '' : 'lk') + '" data-nav="' + p.id + '"><span class="sb-ico">' + U.icon(S.any(p.perm) ? p.ic : 'lock',19) + '</span><span class="sb-txt">' + U.esc(p.t) + '</span></button>').join('');
+    const list = PAGES.filter(p => S.any(p.perm)).map((p, i) => '<button class="sb-link ' + (A.cur === p.id ? 'on' : '') + '" data-nav="' + p.id + '"><span class="sb-ico">' + U.icon(p.ic,19) + '</span><span class="sb-txt">' + U.esc(p.t) + '</span></button>').join('');
     UI.sheet('<div class="sb-sheet">' + list + '<div class="hr"></div><button class="sb-link" id="shPw"><span class="sb-ico">' + U.icon('lock',19) + '</span><span class="sb-txt">تغییر رمز من</span></button><button class="sb-link" id="shOut" style="color:var(--dan)"><span class="sb-ico">' + U.icon('out',19) + '</span><span class="sb-txt">قفل صندوق / خروج</span></button></div>', (el, close) => { U.$('#shPw', el).addEventListener('click', () => { close(); TY.md.password(); }); U.$('#shOut', el).addEventListener('click', () => { close(); A.logout(); }); });
   });
 }
@@ -168,13 +167,13 @@ A.palette = () => {
   if (UI.anyOpen()) return; let res = [], sel = 0;
   const collect = q => {
     const n = U.norm(U.toEn(q)), out = [];
-    PAGES.filter(p => S.any(p.perm) && (!n || U.norm(p.t).includes(n))).slice(0, 4).forEach(p => out.push({g:'صفحات', ic:p.ic, t:p.t, s:p.alt ? 'Alt+' + p.alt : '', run:() => A.go(p.id)}));
+    PAGES.filter(p => S.any(p.perm) && (!n || U.match(p.t, n))).slice(0, 4).forEach(p => out.push({g:'صفحات', ic:p.ic, t:p.t, s:p.alt ? 'Alt+' + p.alt : '', run:() => A.go(p.id)}));
     if (n) {
-      S.state.invoices.filter(i => U.norm(i.no + ' ' + i.customerName).includes(n)).sort((a, b) => b.ts - a.ts).slice(0, 5).forEach(i => out.push({g:'فاکتورها', ic:'ledger', t:i.no + ' — ' + i.customerName, s:U.money(i.total), run:() => TY.md.invoice(i.id)}));
-      S.state.products.filter(p => U.norm(p.name + ' ' + p.code + ' ' + p.brand).includes(n)).slice(0, 5).forEach(p => out.push({g:'کالاها', ic:'box', t:p.name, s:U.num1(p.stock) + ' ' + p.unit, run:() => TY.md.productDrawer(p)}));
-      S.state.customers.filter(c => U.norm(c.name + ' ' + c.trade).includes(n)).slice(0, 4).forEach(c => out.push({g:'مشتریان', ic:'hat', t:c.name, s:c.trade, run:() => TY.md.customerDrawer(c)}));
+      S.state.invoices.filter(i => U.match(i.no + ' ' + i.customerName, n)).sort((a, b) => b.ts - a.ts).slice(0, 5).forEach(i => out.push({g:'فاکتورها', ic:'ledger', t:i.no + ' — ' + i.customerName, s:U.money(i.total), run:() => TY.md.invoice(i.id)}));
+      S.state.products.filter(p => U.match(p.name + ' ' + p.code + ' ' + p.brand, n)).slice(0, 5).forEach(p => out.push({g:'کالاها', ic:'box', t:p.name, s:U.num1(p.stock) + ' ' + p.unit, run:() => TY.md.productDrawer(p)}));
+      S.state.customers.filter(c => U.match(c.name + ' ' + c.trade, n)).slice(0, 4).forEach(c => out.push({g:'مشتریان', ic:'hat', t:c.name, s:c.trade, run:() => TY.md.customerDrawer(c)}));
       const digits = U.toEn(q).replace(/\D/g, '');
-      S.state.checks.filter(c => U.norm(c.party + ' ' + c.bank).includes(n) || (digits && c.sayadi.includes(digits))).slice(0, 4).forEach(c => out.push({g:'چک‌ها', ic:'ledger', t:c.party + ' — ' + c.bank, s:U.money(c.amount), run:() => TY.md.checkDrawer(c)}));
+      S.state.checks.filter(c => U.match(c.party + ' ' + c.bank, n) || (digits && c.sayadi.includes(digits))).slice(0, 4).forEach(c => out.push({g:'چک‌ها', ic:'ledger', t:c.party + ' — ' + c.bank, s:U.money(c.amount), run:() => TY.md.checkDrawer(c)}));
     }
     return out.slice(0, 16);
   };

@@ -2,7 +2,8 @@
 (() => {
 const U = TY.u, S = TY.s, UI = TY.ui, V = TY.v = TY.v || {};
 const O = {tab:'buy', sup:'', lines:[{pid:'', qty:'', cost:''}], pay:'credit', cnt:{}, kp:'all', kq:''};
-const TABS = [['buy','خرید و ورود کالا'],['count','انبارگردانی'],['kardex','گردش کالا'],['exp','هزینه و سود و زیان']];
+const ALL_TABS = [['buy','خرید و ورود کالا','stock'],['count','انبارگردانی','stock'],['kardex','گردش کالا','moves'],['exp','هزینه و سود و زیان','reports']];
+const tabs = () => ALL_TABS.filter(t => S.can(t[2]));
 const EXP = ['اجاره','حقوق','حمل و باربری','انرژی و قبوض','تعمیرات','سایر'];
 const TYPE = {sale:'فروش', return:'برگشت', in:'ورود (خرید)', adjust:'تعدیل انبارگردانی'};
 const opt = (a, sel) => a.map(x => '<option value="' + x[0] + '" ' + (x[0] === sel ? 'selected' : '') + '>' + U.esc(x[1]) + '</option>').join('');
@@ -46,7 +47,7 @@ function kardex(root) {
   const q = U.norm(O.kq);
   let ms = S.state.movements.slice().sort((a, b) => b.ts - a.ts);
   if (O.kp !== 'all') ms = ms.filter(m => m.pid === O.kp);
-  if (q) ms = ms.filter(m => U.norm((m.ref || '') + ' ' + (m.note || '')).includes(q));
+  if (q) ms = ms.filter(m => U.match((m.ref || '') + ' ' + (m.note || ''), q));
   const rows = API() ? '' : ms.map(kRow).join('');
   return '<div class="card p"><div class="fx" style="gap:10px;margin-bottom:12px"><select class="sel" id="kP" style="width:260px"><option value="all">همه کالاها</option>' + opt(S.state.products.map(p => [p.id, p.name]), O.kp) + '</select>'
     + '<input class="in" id="kQ" placeholder="شماره فاکتور یا توضیح…" value="' + U.esc(O.kq) + '" style="width:220px"><span class="fa xs" id="kCnt">' + (API() ? '' : U.num(ms.length) + ' رکورد') + '</span></div>'
@@ -78,9 +79,10 @@ function exp(root) {
 }
 
 V.ops = {render(root) {
+  if (!tabs().some(t => t[0] === O.tab) && tabs()[0]) O.tab = tabs()[0][0];
   const body = {buy, count, kardex, exp}[O.tab](root);
   root.innerHTML = '<div class="hd"><div><h2>خرید، انبارگردانی و هزینه‌ها</h2><div class="sub">ورود کالا از تأمین‌کننده، شمارش فیزیکی، کاردکس و سود خالص</div></div></div>'
-    + '<div class="fx" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">' + TABS.map(t => '<button class="chip ' + (O.tab === t[0] ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
+    + '<div class="fx" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">' + tabs().map(t => '<button class="chip ' + (O.tab === t[0] ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
   UI.money(root);
   const again = () => V.ops.render(root);
   U.$$('[data-t]', root).forEach(b => b.onclick = () => { O.tab = b.dataset.t; again(); });
