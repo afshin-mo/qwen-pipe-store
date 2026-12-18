@@ -1,7 +1,9 @@
+import sys, pathlib as _p; sys.path.insert(0, str(_p.Path(__file__).resolve().parent))
+from _pg import pgenv
 import asyncio, json, subprocess, time, urllib.request, pathlib, os, tempfile
 from playwright.async_api import async_playwright
 ui = pathlib.Path(__file__).resolve().parents[2]; bk = tempfile.mkdtemp()
-srv = subprocess.Popen(['node','src/server.js'], cwd=ui/'backend', env=dict(os.environ, PG_MEM='1', PORT='3104', JWT_SECRET='t', BACKUP_DIR=bk), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+srv = subprocess.Popen(['node','src/server.js'], cwd=ui/'backend', env=pgenv(PORT='3104', JWT_SECRET='t', BACKUP_DIR=bk), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 def call(m, p, b=None, t=None):
     r = urllib.request.Request('http://localhost:3104'+p, method=m, data=json.dumps(b).encode() if b is not None else None, headers={'content-type':'application/json', **({'authorization':'Bearer '+t} if t else {})})
     with urllib.request.urlopen(r) as x: return x.status, json.loads(x.read())

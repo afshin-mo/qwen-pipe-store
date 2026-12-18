@@ -1,6 +1,7 @@
 /* پوسته، سایدبار پایدار، مسیریابی، کیبورد و ورود */
 (() => {
 const U = TY.u, S = TY.s, UI = TY.ui;
+const pageOk = p => !!p && S.any(p.perm) && (!p.feat || S.feat(p.feat));      // دسترسی کاربر + قابلیت فعال فروشگاه
 const PAGES = [
   {id:'dashboard', t:'داشبورد', ic:'dash', alt:1, g:'عملیات روزانه', perm:null, bar:4.2},
   {id:'pos', t:'فروش سریع (POS)', ic:'cart', alt:2, g:'عملیات روزانه', perm:'pos', bar:5.6},
@@ -10,7 +11,9 @@ const PAGES = [
   {id:'installers', t:'تاسیسات‌کاران', ic:'hat', alt:5, g:'انبار و مالی', perm:['discount','checks','pos'], bar:3.2},
   {id:'reports', t:'گزارشات جامع', ic:'chart', alt:6, g:'تحلیل و تنظیمات', perm:'reports', bar:5.1},
   {id:'settings', t:'تنظیمات', ic:'gear', alt:7, g:'تحلیل و تنظیمات', perm:'admin', bar:2.4},
-  {id:'audit', t:'گزارش فعالیت', ic:'ledger', alt:0, g:'تحلیل و تنظیمات', perm:'admin', bar:2.2},
+  {id:'pnl', t:'سود و زیان', ic:'chart', alt:0, g:'تحلیل و تنظیمات', perm:'reports', bar:2.0},
+  {id:'invrep', t:'گزارش فاکتورها', ic:'ledger', alt:0, g:'تحلیل و تنظیمات', perm:'reports', feat:'reports_pro', bar:2.1},
+  {id:'audit', t:'گزارش فعالیت', ic:'ledger', alt:0, g:'تحلیل و تنظیمات', perm:'admin', feat:'audit', bar:2.2},
   {id:'users', t:'کاربران', ic:'users', alt:8, g:'تحلیل و تنظیمات', perm:'admin', bar:2.0},
   {id:'categories', t:'دسته‌بندی', ic:'tag', alt:9, g:'تحلیل و تنظیمات', perm:null, bar:2.8}
 ];
@@ -87,7 +90,7 @@ function updSide() {
   U.$$('#sbBody .sb-link').forEach(b => {
     const p = PAGES.find(x => x.id === b.dataset.nav); if (!p) return;
     b.classList.toggle('on', A.cur === p.id);
-    b.hidden = !S.any(p.perm);                                  // بدون دسترسی: کاملاً مخفی (نه قفل/غیرفعال)
+    b.hidden = !pageOk(p);                                       // بدون دسترسی یا قابلیت خاموش: کاملاً مخفی (نه قفل/غیرفعال)
   });
   U.$$('#sbBody .sb-group').forEach(g => { g.hidden = U.$$('.sb-link', g).every(b => b.hidden); });
   const p = PAGES.find(x => x.id === A.cur) || PAGES[0];
@@ -117,10 +120,10 @@ function topbar() {
   U.$('#hpBtn').addEventListener('click', help);
 }
 function mnav() {
-  const items = [['dashboard','داشبورد','dash'],['pos','فروش','cart'],['warehouse','انبار','box'],['categories','دسته‌ها','tag']].filter(x => S.any((PAGES.find(p => p.id === x[0]) || {}).perm));
+  const items = [['dashboard','داشبورد','dash'],['pos','فروش','cart'],['warehouse','انبار','box'],['categories','دسته‌ها','tag']].filter(x => pageOk(PAGES.find(p => p.id === x[0]) || {}));
   U.$('#mnav').innerHTML = items.map(x => '<button class="mi ' + (A.cur === x[0] ? 'on' : '') + '" data-nav="' + x[0] + '">' + U.icon(x[2],19) + '<span>' + x[1] + '</span>' + (x[0] === 'pos' && TY.pos.cart.length ? '<span class="mbadge">' + U.num(TY.pos.cart.length) + '</span>' : '') + '</button>').join('') + '<button class="mi" id="more">' + U.icon('dots',19) + '<span>بیشتر</span></button>';
   U.$('#more').addEventListener('click', () => {
-    const list = PAGES.filter(p => S.any(p.perm)).map((p, i) => '<button class="sb-link ' + (A.cur === p.id ? 'on' : '') + '" data-nav="' + p.id + '"><span class="sb-ico">' + U.icon(p.ic,19) + '</span><span class="sb-txt">' + U.esc(p.t) + '</span></button>').join('');
+    const list = PAGES.filter(pageOk).map((p, i) => '<button class="sb-link ' + (A.cur === p.id ? 'on' : '') + '" data-nav="' + p.id + '"><span class="sb-ico">' + U.icon(p.ic,19) + '</span><span class="sb-txt">' + U.esc(p.t) + '</span></button>').join('');
     UI.sheet('<div class="sb-sheet">' + list + '<div class="hr"></div><button class="sb-link" id="shPw"><span class="sb-ico">' + U.icon('lock',19) + '</span><span class="sb-txt">تغییر رمز من</span></button><button class="sb-link" id="shOut" style="color:var(--dan)"><span class="sb-ico">' + U.icon('out',19) + '</span><span class="sb-txt">قفل صندوق / خروج</span></button></div>', (el, close) => { U.$('#shPw', el).addEventListener('click', () => { close(); TY.md.password(); }); U.$('#shOut', el).addEventListener('click', () => { close(); A.logout(); }); });
   });
 }
@@ -130,7 +133,7 @@ function bindShell() {
   const click = e => {
     const b = e.target.closest('[data-nav]'); if (!b) return;
     const p = PAGES.find(x => x.id === b.dataset.nav); if (!p) return;
-    if (!S.any(p.perm)) { UI.toast('دسترسی «' + p.t + '» ندارید.', 'error'); TY.snd.play('error'); return; }
+    if (!pageOk(p)) { UI.toast('دسترسی «' + p.t + '» ندارید.', 'error'); TY.snd.play('error'); return; }
     TY.snd.play('valve'); hideTip(); UI.closeAll(); document.body.classList.remove('open'); U.$('#scrim').hidden = true; A.go(p.id);
   };
   const sb = U.$('#sidebar');
@@ -146,7 +149,7 @@ A.go = (id, opts) => { A._focus = !!(opts && opts.focus); if (location.hash === 
 A.route = () => {
   if (!S.user()) return;
   const id = location.hash.replace('#/', '') || 'dashboard', p = PAGES.find(x => x.id === id) || PAGES[0];
-  if (!S.any(p.perm)) { UI.toast('دسترسی این صفحه فعال نیست.', 'error'); location.hash = '#/dashboard'; return; }
+  if (!pageOk(p)) { UI.toast('دسترسی این صفحه فعال نیست.', 'error'); location.hash = '#/dashboard'; return; }
   A.cur = p.id; document.title = p.t + ' | تاسیسات‌یار پرو';
   const root = U.$('#page'), view = TY.v && TY.v[p.id];
   if (view && typeof view.render === 'function') view.render(root);
@@ -167,7 +170,7 @@ A.palette = () => {
   if (UI.anyOpen()) return; let res = [], sel = 0;
   const collect = q => {
     const n = U.norm(U.toEn(q)), out = [];
-    PAGES.filter(p => S.any(p.perm) && (!n || U.match(p.t, n))).slice(0, 4).forEach(p => out.push({g:'صفحات', ic:p.ic, t:p.t, s:p.alt ? 'Alt+' + p.alt : '', run:() => A.go(p.id)}));
+    PAGES.filter(p => pageOk(p) && (!n || U.match(p.t, n))).slice(0, 4).forEach(p => out.push({g:'صفحات', ic:p.ic, t:p.t, s:p.alt ? 'Alt+' + p.alt : '', run:() => A.go(p.id)}));
     if (n) {
       S.state.invoices.filter(i => U.match(i.no + ' ' + i.customerName, n)).sort((a, b) => b.ts - a.ts).slice(0, 5).forEach(i => out.push({g:'فاکتورها', ic:'ledger', t:i.no + ' — ' + i.customerName, s:U.money(i.total), run:() => TY.md.invoice(i.id)}));
       S.state.products.filter(p => U.match(p.name + ' ' + p.code + ' ' + p.brand, n)).slice(0, 5).forEach(p => out.push({g:'کالاها', ic:'box', t:p.name, s:U.num1(p.stock) + ' ' + p.unit, run:() => TY.md.productDrawer(p)}));
@@ -198,10 +201,13 @@ A.palette = () => {
 const SCENE = '<svg class="scene" viewBox="0 0 520 330" fill="none"><rect x="40" y="140" width="290" height="24" rx="12" fill="var(--t1)"/><path d="M52 152H320" stroke="var(--acc)" stroke-width="3" class="art-flow"/><rect x="34" y="130" width="10" height="44" rx="3" fill="var(--line2)"/><rect x="326" y="130" width="10" height="44" rx="3" fill="var(--line2)"/><path d="M336 152H392Q416 152 416 176V272" stroke="var(--t1)" stroke-width="24" stroke-linecap="round"/><path d="M336 152H392Q416 152 416 176V272" stroke="var(--acc)" stroke-width="3" class="art-flow"/><path d="M150 140V78Q150 54 174 54H250" stroke="var(--t2)" stroke-width="18" stroke-linecap="round"/><path d="M150 140V78Q150 54 174 54H250" stroke="var(--inf)" stroke-width="2.5" class="art-flow rev slow"/><g class="art-wheel"><circle cx="150" cy="104" r="21" stroke="var(--mu)" stroke-width="4"/><path d="M150 83v42M129 104h42M135 89l30 30M164 89l-30 30" stroke="var(--mu)" stroke-width="2.5"/></g><circle cx="150" cy="104" r="5" fill="var(--acc)"/><circle cx="274" cy="54" r="24" fill="var(--sur)" stroke="var(--line2)" stroke-width="3"/><path d="M260 60a16 16 0 0 1 28 0" stroke="var(--fa)" stroke-width="2" stroke-dasharray="2 4"/><g class="art-needle"><path d="M274 56V40" stroke="var(--acc)" stroke-width="2.5" stroke-linecap="round"/></g><path d="M416 274H96Q70 274 70 248V218" stroke="var(--t4)" stroke-width="15" stroke-linecap="round"/><text x="182" y="42" fill="var(--fa)" font-size="11" font-family="Vazirmatn">PPR-20</text><text x="196" y="140" fill="var(--fa)" font-size="11" font-family="Vazirmatn">GALV-1″</text></svg>';
 function login() {
   U.$('#shell').hidden = true; const el = U.$('#login'); el.hidden = false;
-  el.innerHTML = '<div class="lg"><div class="lgb"><div class="fx">' + U.logo(38) + '<div><div class="lgt">تاسیسات‌یار پرو</div><div class="mu sm">سامانه لوله، اتصالات و موتورخانه</div></div></div><p class="lgs">صدور فاکتور سریع با نرخ همکار و مصرف‌کننده، کنترل شاخه و متراژ لوله، دفتر چک صیادی و حساب تاسیسات‌کاران — با پیش‌نمایش واقعی چاپ.</p>' + SCENE + '<div class="lgf"><div>' + U.icon('keys',16) + ' ناوبری کامل با کیبورد و جستجوی سراسری</div><div>' + U.icon('print',16) + ' استودیوی چاپ A4 / A5 / رسید حرارتی ۸۰mm</div><div>' + U.icon('refresh',16) + ' تبدیل شاخه ↔ متر و کنترل نقطه سفارش انبار</div></div></div><form class="lgc" id="lform" novalidate><h2 style="font-size:18px">ورود به میز کار</h2><p class="mu sm" style="margin:4px 0 14px">یا از ورود یک‌کلیکی دمو استفاده کنید.</p><div class="fld"><label>نام کاربری یا کد اپراتور</label><input class="in" id="lu" placeholder="admin" autofocus autocomplete="username"></div><div class="fld"><label>رمز عبور صندوق</label><input class="in" type="password" id="lp" placeholder="••••" autocomplete="current-password"></div><div class="lge" id="lerr"></div><button class="btn pri l bl" type="submit">' + U.icon('out',16) + ' ورود به محیط نرم‌افزار</button><div class="hr"></div><div class="mu sm">ورود آزمایشی سریع</div><button type="button" class="qb" data-q="u-admin"><span class="av">مر</span><span><b>مهندس رضایی</b><br><span>مدیر کل</span></span><span class="bg ok">دسترسی کامل</span></button><button type="button" class="qb" data-q="u-cash"><span class="av" style="background:var(--t2);color:var(--t2i)">خم</span><span><b>خانم محمدی</b><br><span>صندوقدار</span></span><span class="bg inf">صدور فاکتور</span></button><button type="button" class="qb" data-q="u-acc"><span class="av" style="background:var(--t3);color:var(--t3i)">آت</span><span><b>آقای توکلی</b><br><span>حسابدار</span></span><span class="bg">چک و گزارش</span></button><p class="fa xs" style="margin-top:12px;text-align:center">رمز همه حساب‌های دمو: <span class="mono">1234</span></p></form></div>';
-  U.$('#lform', el).addEventListener('submit', e => { e.preventDefault(); const un = U.$('#lu', el).value.trim().toLowerCase(), pw = U.$('#lp', el).value; if (TY.api && TY.api.on) { TY.api.login(un, pw).then(enter).catch(err => { U.$('#lerr', el).textContent = err.message; }); return; }
+  el.innerHTML = '<div class="lg"><div class="lgb"><div class="fx">' + U.logo(38) + '<div><div class="lgt">تاسیسات‌یار پرو</div><div class="mu sm">سامانه لوله، اتصالات و موتورخانه</div></div></div><p class="lgs">صدور فاکتور سریع با نرخ همکار و مصرف‌کننده، کنترل شاخه و متراژ لوله، دفتر چک صیادی و حساب تاسیسات‌کاران — با پیش‌نمایش واقعی چاپ.</p>' + SCENE + '<div class="lgf"><div>' + U.icon('keys',16) + ' ناوبری کامل با کیبورد و جستجوی سراسری</div><div>' + U.icon('print',16) + ' استودیوی چاپ A4 / A5 / رسید حرارتی ۸۰mm</div><div>' + U.icon('refresh',16) + ' تبدیل شاخه ↔ متر و کنترل نقطه سفارش انبار</div></div></div><form class="lgc" id="lform" novalidate><h2 style="font-size:18px">ورود به میز کار</h2><p class="mu sm" style="margin:4px 0 14px">یا از ورود یک‌کلیکی دمو استفاده کنید.</p><div class="fld" id="ltw" hidden><label>کد فروشگاه</label><input class="in" id="lt" placeholder="مثلاً shop-a" autocomplete="organization" dir="ltr"></div><div class="fld"><label>نام کاربری یا کد اپراتور</label><input class="in" id="lu" placeholder="admin" autofocus autocomplete="username"></div><div class="fld"><label>رمز عبور صندوق</label><input class="in" type="password" id="lp" placeholder="••••" autocomplete="current-password"></div><div class="lge" id="lerr"></div><button class="btn pri l bl" type="submit">' + U.icon('out',16) + ' ورود به محیط نرم‌افزار</button><div class="hr"></div><div class="mu sm">ورود آزمایشی سریع</div><button type="button" class="qb" data-q="u-admin"><span class="av">مر</span><span><b>مهندس رضایی</b><br><span>مدیر کل</span></span><span class="bg ok">دسترسی کامل</span></button><button type="button" class="qb" data-q="u-cash"><span class="av" style="background:var(--t2);color:var(--t2i)">خم</span><span><b>خانم محمدی</b><br><span>صندوقدار</span></span><span class="bg inf">صدور فاکتور</span></button><button type="button" class="qb" data-q="u-acc"><span class="av" style="background:var(--t3);color:var(--t3i)">آت</span><span><b>آقای توکلی</b><br><span>حسابدار</span></span><span class="bg">چک و گزارش</span></button><p class="fa xs" style="margin-top:12px;text-align:center">رمز همه حساب‌های دمو: <span class="mono">1234</span></p></form></div>';
+  U.$('#lform', el).addEventListener('submit', e => { e.preventDefault(); const un = U.$('#lu', el).value.trim().toLowerCase(), pw = U.$('#lp', el).value; if (TY.api && TY.api.on) { TY.api.login(un, pw, U.$('#lt', el).value.trim().toLowerCase()).then(enter).catch(err => { U.$('#lerr', el).textContent = err.message; }); return; }
     const u = S.state.users.find(x => x.username === un && x.pass === pw); if (!u) { U.$('#lerr', el).textContent = 'نام کاربری یا رمز اشتباه است.'; const card = U.$('.lgc', el); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); TY.snd.play('error'); return; } enter(u); });
-  if (TY.api && TY.api.on) U.$$('[data-q]', el).forEach(b => { b.hidden = true; });
+  if (TY.api && TY.api.on) {
+    U.$$('[data-q]', el).forEach(b => { b.hidden = true; });
+    TY.api.health().then(h => { if (h && h.multi) { U.$('#ltw', el).hidden = false; try { U.$('#lt', el).value = localStorage.getItem('ty_tenant') || ''; } catch (e) {} } }).catch(() => {});   // چند فروشگاه → کد فروشگاه لازم است
+  }
   else U.$$('[data-q]', el).forEach(b => b.addEventListener('click', () => enter(S.state.users.find(x => x.id === b.dataset.q))));
 }
 function enter(u) { if (!u) return; u.lastLogin = Date.now(); S.save(); S.ses.set(u.id); U.$('#login').hidden = true; U.$('#shell').hidden = false; bindShell(); buildSide(); if (!location.hash || location.hash === '#/') { try { history.replaceState(null, '', '#/dashboard'); } catch (e) { location.hash = '#/dashboard'; } } A.route(); UI.toast('خوش آمدید، ' + u.name, 'ok'); TY.snd.play('ok'); }

@@ -24,6 +24,7 @@ const d2j = jdn => {
 const J = { toJ: (gy, gm, gd) => d2j(g2d(gy, gm, gd)), toG: (jy, jm, jd) => d2g(j2d(jy, jm, jd)), leap: jy => jalCal(jy).leap === 0,
   len: (jy, jm) => jm <= 6 ? 31 : jm <= 11 ? 30 : (jalCal(jy).leap === 0 ? 30 : 29) };
 TY.jd = J;
+J.MN = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 const MN = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'], WD = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]), p2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => y + '-' + p2(m) + '-' + p2(d);

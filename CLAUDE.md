@@ -18,7 +18,8 @@
 
 ## دستورهای رایج
 ```bash
-cd backend && npm install && npm test        # smoke API روی pg-mem
-bash tests/run-all.sh                         # smoke + همهٔ e2e (Playwright)
-cd backend && PG_MEM=1 PORT=3000 node src/server.js   # اجرای محلی بدون دیتابیس؛ باز کن http://localhost:3000/?api=1  (admin / 1234)
+# پیش‌نیاز تست و اجرا: PostgreSQL (pg-mem حذف شده؛ RLS لازم است). مثال: docker run -d -p 5432:5432 -e POSTGRES_USER=ty -e POSTGRES_PASSWORD=ty -e POSTGRES_DB=tytest postgres:16
+cd backend && npm install && npm test                       # smoke چندمستاجری + مهاجرت قدیمی (TEST_DATABASE_URL؛ دیتابیس را پاک می‌کند)
+bash tests/run-all.sh                                        # smoke + همهٔ e2e (Playwright + psql)
+cd backend && DATABASE_URL=postgres://ty:ty@127.0.0.1:5432/tytest RESET_DB=1 PORT=3000 node src/server.js   # اجرای محلی؛ http://localhost:3000/?api=1 (admin / 1234)
 ```

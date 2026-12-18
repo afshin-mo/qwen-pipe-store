@@ -19,7 +19,7 @@ js/   (همه روی شیء سراسری TY)
   api.js (TY.api) حالت سرور؛ فقط وقتی فعال است که localStorage.ty_api ست باشد (?api=1)
   app.js (TY.app) PAGES، سایدبار، مسیریابی hash، کیبورد، ورود
 backend/src
-  schema.sql db.js(q,tx) app.js(auth, فروش، خرید، انبارگردانی، فهرست‌های صفحه‌بندی، گزارش، سرو رابط)
+  migrations/NNN_*.sql (نسخه‌دار؛ هر کدام یک‌بار)  db.js(q,tx,withTenant,asSystem,migrate)  tenant.js(قابلیت/پلن/کش)  platform.js(پنل پلتفرم)  perm.js  app.js(ورود، میدلور، فروش، خرید، گزارش، سرو رابط)
   more.js(مرجوعی، چک، مشتری/تأمین‌کننده، تسویه، کاربران) master.js(PUT/DELETE اطلاعات پایه، تنظیمات)
   state.js(GET /api/state، POST /api/admin/import) backup.js server.js smoke.js
 tests/  run-all.sh  e2e/*.py        docs/  این مستندات        Dockerfile railway.json DEPLOY.md
@@ -70,3 +70,26 @@ tests/  run-all.sh  e2e/*.py        docs/  این مستندات        Dockerfi
 
 ## استقرار
 Docker (`Dockerfile`): فقط `index.html css js backend/src` در تصویر است؛ سرور رابط را سرو می‌کند (`/`, `/css`, `/js`). مهاجرت جدول‌ها هنگام شروع سرور (افزایشی). جزئیات: `DEPLOY.md`.
+
+
+## چندمستاجری (SaaS) — قواعد
+**مدل:** یک دیتابیس؛ همهٔ جدول‌های فروشگاهی ستون `tenant_id` دارند و کلیدهای اصلی/یکتا/خارجی **ترکیبی** (`(tenant_id,id)`، `(tenant_id,code)` …) — دو فروشگاه می‌توانند `p-1` و کد کالای یکسان داشته باشند. جدول‌های پلتفرم (`tenants`, `super_admins`, `platform_audit`, `schema_migrations`) برای نقش فروشگاه **بسته‌اند**.
+**جداسازی دو لایه:**
+1. `db.js`: هر query در context اجرا می‌شود (`AsyncLocalStorage`): `withTenant(tid, fn)` → تراکنش با `SET LOCAL ROLE ty_app` + `set_config('app.tenant_id')`؛ `asSystem(fn)` → بدون RLS (فقط ورود/تصمیم اولیه، پلتفرم، مهاجرت، زمان‌بند پشتیبان). **بدون context، `q/tx` خطا می‌دهند.**
+2. PostgreSQL RLS روی همهٔ جدول‌ها (`FORCE`): policy بر پایهٔ `NULLIF(current_setting('app.tenant_id',true),'')`؛ `tenant_id` پیش‌فرض همین مقدار است، پس SQLهای برنامه تغییری نکرده‌اند و حتی اگر فیلتر فراموش شود داده‌ی فروشگاه دیگر دیده یا نوشته نمی‌شود. (superuser همیشه RLS را دور می‌زند؛ برای همین `SET ROLE ty_app`.)
+**جریان درخواست:** ورود `{tenant(slug), username, password}` (بدون slug فقط اگر یک فروشگاه باشد) → JWT با `tid` → میدلور: `asSystem` فروشگاه را از کش `T.get` می‌خواند (فعال؟ منقضی؟)، کاربر را داخل tenant چک می‌کند، سپس `withTenant(tid, next)` — handlerها بدون تغییر `q/tx` را صدا می‌زنند.
+**پلتفرم:** `/api/platform/*` با JWT جدا (`SECRET|platform`) و جدول `super_admins`؛ فعال فقط وقتی `PLATFORM_ADMIN_USER/PASS` ست شده. توکن‌ها قابل‌تبدیل به هم نیستند (تست شده).
+**قابلیت‌ها:** `tenant.js` → `FEATURES`/`PLANS`. قابلیت جدید = یک خط در `FEATURES` + `feat('نام')` روی routeها + `data-feature="نام"` یا `feat:` در PAGES رابط + یک تست «خاموش = ۴۰۳». `GET /api/state` فلگ‌ها را در `features` می‌دهد؛ `S.feat(name)` در رابط.
+**جدول جدید:** فایل مهاجرت جدید (`003_...sql`) → `CREATE TABLE ...` سپس `SELECT ty_enable_tenant_table('نام')` (ستون، پیش‌فرض، RLS، GRANT، ایندکس)؛ کلید اصلی/خارجی را **ترکیبی با tenant_id** بساز؛ به `backup.js TABLES` (به ترتیب وابستگی) و تست جداسازی اضافه کن. مهاجرت‌ها فقط افزایشی‌اند و داخل تراکنش اجرا می‌شوند.
+**دام‌ها:** (الف) `COMMIT` روی تراکنش خراب بی‌صدا `ROLLBACK` می‌شود — خطای SQL را داخل تراکنش نبلع (در `tx` شناسایی و پرتاب می‌شود). (ب) `setval` روی sequenceهای مشترک ممنوع (فروشگاه‌ها را به‌هم می‌ریزد)؛ بازیابی شناسهٔ جدول‌های `SERIAL` را از DB می‌گیرد. (ج) در تست، سرور HTTP را بیرون از هر `withTenant/asSystem` بساز وگرنه context به handlerها نشت می‌کند و خطای «بدون context» را می‌پوشاند. (د) هیچ کد ماژول‌سطحی (top-level) نباید `q` صدا بزند. (ه) مقدار خالی `app.tenant_id` در اتصال استفاده‌شده باقی می‌ماند → همیشه `NULLIF` (در `ty_enable_tenant_table`).
+
+
+## FIFO (بهای تمام‌شده)
+- `stock_lots` (لایه: `qty_left`, `unit_cost` به ازای **واحد پایه**) و `lot_consumptions` (هر ردیف فاکتور از کدام لایه چه مقدار مصرف کرد). `invoice_lines.cogs` = جمع مصرف، `cost` = cogs/baseQty. `invoices.profit` = فروش خالص (بدون مالیات) − جمع cogs.
+- **قانون:** هر تغییر موجودی در سرور باید لایه را هم تغییر دهد (`lots.js`)؛ ثابت‌قانون: **Σ qty_left هر کالا == products.stock** (تست‌ها بعد از هر مرحله می‌سنجند؛ `reconcile` ناهماهنگی را اصلاح می‌کند). نقاط: خرید (`addLot`)، فروش (`consume` با lineId)، لغو/برگشت/مرجوعی (`restoreLine`، آخرین لایهٔ مصرف‌شده اول)، انبارگردانی (کسری=`consume` بدون lineId، اضافی=`addLot` با بهای فعلی)، ثبت کالای جدید با موجودی (`initial`)، ورود داده (`import`)، بازیابی پشتیبان (`reconcile`).
+- `products.cost` مشتق است (میانگین لایه‌های باقی‌مانده) و برای کالای دارای موجودی دستی ویرایش نمی‌شود؛ برای تغییر بها خرید جدید ثبت کن.
+- سقف/دام‌ها: `consume` با `FOR UPDATE` لایه‌ها را قفل می‌کند (فروش همزمان تست شده)؛ اگر لایه کم بود با بهای فعلی کالا و `lot_id NULL` حساب می‌شود؛ شناسه‌های `SERIAL` لایه/مصرف/ردیف فاکتور هنگام بازیابی دوباره نگاشت می‌شوند (`idmap`).
+- گزارش‌ها (`reports.js`): فقط فاکتور `final`؛ فروش خالص ردیف = `price×qty×(sub−تخفیف)/sub` تا مجموع‌ها با فاکتور بخواند؛ روزانه از سرور، ماهانهٔ شمسی در کلاینت گروه می‌شود.
+
+## قاعدهٔ کاری مهم: یک منبع برای backend
+`backend/src` داخل پروژه تنها نسخهٔ واقعی است. هرگز نسخهٔ دیگری از آن را کپی/جایگزین نکن؛ لینک نمادین به پوشهٔ دیگر هم `__dirname` را عوض می‌کند و سرور فایل‌های رابط را پیدا نمی‌کند. تست‌ها قبل از اجرا سرورهای رهاشده را می‌بندند.

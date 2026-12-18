@@ -117,6 +117,7 @@ function tableDoc(o, title, sub, cols, rows, stats) {
 
 P.bodyHTML = (kind, data, o) => {
   if (kind === 'invoice') return invoiceDoc(data, o);
+  if (kind === 'table') return tableDoc(o, data.title, data.sub, data.cols, data.rows, data.stats);     // جدول عمومی (گزارش‌های سود و زیان/فاکتورها)
   if (kind === 'sales') return tableDoc(o,'گزارش فروش',data.label,
     [{t:'شماره'},{t:'تاریخ'},{t:'خریدار'},{t:'تسویه'},{t:'مبلغ',n:1},{t:'وضعیت'}],
     data.rows.map(i=>[i.no,U.jalali(i.ts),i.customerName,U.payTx(i.payment),f(i.total),{final:'قطعی',returned:'برگشتی',cancelled:'لغو'}[i.status]]),

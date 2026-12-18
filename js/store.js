@@ -6,6 +6,8 @@ S.ses={get:()=>{try{return localStorage.getItem(S.SES)}catch(e){return S._s}},se
 S.user=()=>S.state.users.find(u=>u.id===S.ses.get())||null;
 /* مشتق‌ها همان backend/src/perm.js هستند؛ تصمیم نهایی همیشه با سرور است و اینجا فقط برای مخفی کردن بخش‌هاست */
 S.VIRT={cost:['catalog','reports'],profit:['reports'],trade:['discount','catalog','reports'],sales:['pos','reports','checks'],customers:['pos','discount','checks','reports'],suppliers:['stock','checks','reports'],moves:['stock','catalog','reports']};
+/* قابلیت‌های فعال فروشگاه (از سرور). حالت محلی/بدون اطلاعات = همه فعال؛ از سرور = فقط true صریح */
+S.feat=f=>!S.state||!S.state.features||S.state.features[f]===true;
 S.can=p=>{const u=S.user();if(!u)return false;if(u.role==='admin')return true;const ps=u.perms||[];return ps.includes(p)||(S.VIRT[p]||[]).some(x=>ps.includes(x))};
 S.any=p=>!p?true:Array.isArray(p)?p.some(x=>S.can(x)):S.can(p);
 S.commit=(fn,o={})=>{const snap=o.undo?JSON.stringify(S.state):null;

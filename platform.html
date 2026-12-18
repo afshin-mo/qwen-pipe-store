@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>کنسول پلتفرم — تاسیسات‌یار</title><meta name="robots" content="noindex">
+<style>
+:root{--bg:#EEF3F7;--sur:#fff;--tx:#0E2233;--mu:#5C7183;--acc:#1E76C8;--ln:#CFDBE5;--ok:#2E9B6F;--dan:#D2506A;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0C1620;--sur:#15242F;--tx:#E7EFF5;--mu:#93A9BA;--acc:#63B3E8;--ln:#2F4B60;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.8 Vazirmatn,Tahoma,sans-serif;padding:16px}
+.w{max-width:1100px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--sur);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:14px}
+input,select,button{font:inherit;color:inherit}input,select{border:1px solid var(--ln);background:var(--bg);border-radius:10px;padding:8px 10px;width:100%}
+button{border:1px solid var(--ln);background:var(--sur);border-radius:10px;padding:7px 12px;cursor:pointer}button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}button.dan{color:var(--dan)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.f label{display:block;font-size:12px;color:var(--mu)}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid var(--ln);text-align:right;vertical-align:top}th{font-size:12px;color:var(--mu)}
+.b{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px;border:1px solid var(--ln)}.ok{color:var(--ok)}.no{color:var(--dan)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.fts label{display:inline-flex;gap:4px;align-items:center;margin-inline-end:10px;font-size:13px;color:var(--tx)}.fts input{width:auto}
+.tw{overflow-x:auto}#err{color:var(--dan);min-height:22px}code{direction:ltr;unicode-bidi:embed}
+</style></head>
+<body><div class="w">
+<div id="login" class="card" style="max-width:380px;margin:60px auto"><h1>کنسول پلتفرم</h1><p style="color:var(--mu)">فقط مدیر سامانه. ورود کاربران فروشگاه از صفحهٔ اصلی است.</p>
+<div class="f"><label>نام کاربری</label><input id="u" autocomplete="username" dir="ltr"></div><div class="f" style="margin-top:8px"><label>رمز</label><input id="p" type="password" autocomplete="current-password" dir="ltr"></div>
+<div id="err"></div><button class="pri" id="go" style="width:100%">ورود</button></div>
+<div id="app" hidden>
+<div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h1>کنسول پلتفرم</h1><span id="who" style="color:var(--mu)"></span></div><div class="row"><button id="pw">تغییر رمز من</button><button id="out">خروج</button></div></div>
+<div class="card"><h2>فروشگاه جدید</h2><div class="g">
+<div class="f"><label>نام فروشگاه</label><input id="n_name"></div><div class="f"><label>کد (لاتین، مثل shop-a)</label><input id="n_slug" dir="ltr"></div>
+<div class="f"><label>پلن</label><select id="n_plan"></select></div><div class="f"><label>انقضا (اختیاری)</label><input id="n_exp" type="date" dir="ltr"></div>
+<div class="f"><label>نام مدیر فروشگاه</label><input id="n_an" value="مدیر"></div><div class="f"><label>نام کاربری مدیر</label><input id="n_au" value="admin" dir="ltr"></div>
+<div class="f"><label>رمز مدیر (حداقل ۸ نویسه)</label><input id="n_ap" type="password" dir="ltr"></div></div>
+<div class="fts" id="n_f" style="margin:10px 0"></div><button class="pri" id="n_go">ساخت فروشگاه</button> <span id="n_msg"></span></div>
+<div class="card"><h2>فروشگاه‌ها</h2><div class="tw"><table><thead><tr><th>فروشگاه</th><th>کد</th><th>پلن</th><th>وضعیت</th><th>کاربر / فاکتور</th><th>انقضا</th><th>قابلیت‌ها</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="card"><h2>رویدادهای پلتفرم</h2><div class="tw"><table><tbody id="log"></tbody></table></div></div>
+</div></div>
+<script>
+const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let TOK = sessionStorage.getItem('pt'), META = null;
+const api = async (m, p, b) => { const r = await fetch('/api/platform' + p, { method: m, headers: { 'content-type': 'application/json', ...(TOK ? { authorization: 'Bearer ' + TOK } : {}) }, body: b ? JSON.stringify(b) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'خطا'); e.status = r.status; throw e; } return j; };
+const fts = (sel, on) => { sel.innerHTML = Object.entries(META.features).map(([k, v]) => `<label><input type="checkbox" data-f="${k}" ${on[k] ? 'checked' : ''}> ${esc(v)}</label>`).join(''); };
+const picked = sel => Object.fromEntries([...sel.querySelectorAll('[data-f]')].map(c => [c.dataset.f, c.checked]));
+async function load() {
+  META = META || await api('GET', '/meta');
+  $('#n_plan').innerHTML = Object.keys(META.plans).map(p => `<option>${p}</option>`).join('');
+  const planOn = p => Object.fromEntries((META.plans[p] || []).map(k => [k, true])); fts($('#n_f'), planOn($('#n_plan').value));
+  $('#n_plan').onchange = () => fts($('#n_f'), planOn($('#n_plan').value));
+  const ts = await api('GET', '/tenants');
+  $('#rows').innerHTML = ts.map(t => `<tr data-id="${esc(t.id)}"><td><b>${esc(t.name)}</b></td><td><code>${esc(t.slug)}</code></td><td>${esc(t.plan)}</td><td><span class="b ${t.status === 'active' ? 'ok' : 'no'}">${t.status === 'active' ? 'فعال' : 'تعلیق'}</span></td><td>${t.users} / ${t.invoices}</td><td>${t.expires_at ? esc(String(t.expires_at).slice(0, 10)) : '—'}</td>
+    <td class="fts">${Object.entries(META.features).map(([k, v]) => `<label><input type="checkbox" data-t="${esc(t.id)}" data-f="${k}" ${t.features[k] ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</td>
+    <td class="row"><button data-act="tog" data-s="${t.status}">${t.status === 'active' ? 'تعلیق' : 'فعال‌سازی'}</button><button data-act="plan">اعمال پلن</button><button data-act="pw">رمز مدیر</button></td></tr>`).join('');
+  const lg = await api('GET', '/audit'); $('#log').innerHTML = lg.slice(0, 40).map(r => `<tr><td>${esc(String(r.ts).replace('T', ' ').slice(0, 16))}</td><td>${esc(r.actor)}</td><td>${esc(r.action)}</td><td><code>${esc(r.tenant_id || '')}</code></td><td style="color:var(--mu)">${esc(r.detail || '')}</td></tr>`).join('');
+}
+const enter = async name => { $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = name || ''; await load(); };
+$('#go').onclick = async () => { try { const r = await api('POST', '/login', { username: $('#u').value, password: $('#p').value }); TOK = r.token; sessionStorage.setItem('pt', TOK); await enter(r.name); } catch (e) { $('#err').textContent = e.message; } };
+$('#p').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
+$('#out').onclick = () => { sessionStorage.removeItem('pt'); location.reload(); };
+$('#pw').onclick = async () => { const c = prompt('رمز فعلی:'); if (!c) return; const n = prompt('رمز جدید (حداقل ۱۲ نویسه):'); if (!n) return; try { const r = await api('POST', '/password', { current: c, next: n }); TOK = r.token; sessionStorage.setItem('pt', TOK); alert('رمز تغییر کرد.'); } catch (e) { alert(e.message); } };
+$('#n_go').onclick = async () => { try { const b = { name: $('#n_name').value.trim(), slug: $('#n_slug').value.trim(), plan: $('#n_plan').value, expires_at: $('#n_exp').value || null, adminName: $('#n_an').value, adminUsername: $('#n_au').value, adminPassword: $('#n_ap').value, features: picked($('#n_f')) }; await api('POST', '/tenants', b); $('#n_msg').textContent = 'فروشگاه ساخته شد. کد ورود: ' + b.slug; $('#n_ap').value = ''; await load(); } catch (e) { $('#n_msg').textContent = e.message; } };
+$('#rows').onclick = async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return; const tr = b.closest('tr'), id = tr.dataset.id;
+  try {
+    if (b.dataset.act === 'tog') { if (b.dataset.s === 'active' && !confirm('این فروشگاه تعلیق شود؟ کاربرانش فوراً بیرون می‌افتند.')) return; await api('PATCH', '/tenants/' + id, { status: b.dataset.s === 'active' ? 'suspended' : 'active' }); }
+    if (b.dataset.act === 'plan') await api('PATCH', '/tenants/' + id, { features: picked(tr.querySelector('.fts')) });
+    if (b.dataset.act === 'pw') { const u = prompt('نام کاربری مدیر فروشگاه:', 'admin'); if (!u) return; const p = prompt('رمز جدید (حداقل ۸ نویسه):'); if (!p) return; await api('POST', `/tenants/${id}/admin-password`, { username: u, password: p }); alert('رمز تغییر کرد و نشست‌های قبلی آن مدیر بسته شد.'); }
+    await load();
+  } catch (x) { alert(x.message); }
+};
+if (TOK) api('GET', '/meta').then(() => enter('')).catch(() => { sessionStorage.removeItem('pt'); TOK = null; });
+</script></body></html>

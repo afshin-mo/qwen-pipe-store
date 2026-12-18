@@ -1,15 +1,16 @@
 /* پشتیبان‌گیری و بازیابی کامل دیتابیس به‌صورت JSON + نسخه‌های خودکار روی دیسک */
 const fs = require('fs'), path = require('path');
-const { q, tx } = require('./db');
-const TABLES = ['users', 'categories', 'settings', 'counters', 'customers', 'suppliers', 'products', 'invoices', 'invoice_lines', 'stock_movements', 'purchases', 'purchase_lines', 'checks', 'payments', 'expenses', 'audit_log'];
-const SERIAL = ['invoice_lines', 'stock_movements', 'purchase_lines', 'audit_log'];
-const DIR = () => (process.env.BACKUP_DIR === undefined ? path.join(__dirname, '..', 'backups') : process.env.BACKUP_DIR);
+const { q, tx, withTenant, asSystem, currentTenant } = require('./db');
+const TABLES = ['users', 'categories', 'settings', 'counters', 'customers', 'suppliers', 'products', 'invoices', 'invoice_lines', 'stock_lots', 'lot_consumptions', 'stock_movements', 'purchases', 'purchase_lines', 'checks', 'payments', 'expenses', 'audit_log'];
+const SERIAL = ['invoice_lines', 'stock_lots', 'lot_consumptions', 'stock_movements', 'purchase_lines', 'audit_log'];
+const BASE = () => (process.env.BACKUP_DIR === undefined ? path.join(__dirname, '..', 'backups') : process.env.BACKUP_DIR);
+const DIR = () => (BASE() ? path.join(BASE(), currentTenant() || 'none') : '');          // هر فروشگاه پوشهٔ جدا
 const KEEP = () => +(process.env.BACKUP_KEEP || 14);
 const NAME = /^backup-[\w.-]+\.json$/;
 
 async function dump() {
   const tables = {};
-  for (const t of TABLES) tables[t] = (await q(`SELECT * FROM ${t}`)).rows;
+  for (const t of TABLES) tables[t] = (await q(`SELECT * FROM ${t}` + (SERIAL.includes(t) ? ' ORDER BY id' : ''))).rows.map(({ tenant_id, ...r }) => r);     // RLS فقط ردیف‌های همین فروشگاه را می‌دهد
   return { format: 'tasisatyar-backup', version: 1, createdAt: new Date().toISOString(), tables };
 }
 
@@ -19,18 +20,23 @@ async function restore(data) {
   if (!data.tables.users.some(u => u.role === 'admin')) throw Object.assign(new Error('فایل پشتیبان مدیر ندارد؛ بازیابی بعدش دسترسی را قفل می‌کرد.'), { status: 400 });
   await tx(async c => {
     for (const t of [...TABLES].reverse()) await c.query(`DELETE FROM ${t}`);
-    const counts = {};
+    const idmap = {};                                                      // شناسهٔ جدید جدول‌های شمارنده‌دار (مصرف لایه‌ها به ردیف فاکتور و لایه ارجاع دارد)
     for (const t of TABLES) {
-      const rows = data.tables[t] || []; counts[t] = rows.length;
-      for (const r of rows) {
-        const cols = Object.keys(r); if (!cols.length) continue;
+      for (const r of data.tables[t] || []) {
+        const row = { ...r };
+        if (t === 'lot_consumptions') {
+          row.line_id = (idmap.invoice_lines || {})[r.line_id]; row.lot_id = r.lot_id == null ? null : (idmap.stock_lots || {})[r.lot_id];
+          if (!row.line_id) continue;
+        }
+        const serial = SERIAL.includes(t), cols = Object.keys(row).filter(k => k !== 'tenant_id' && !(serial && k === 'id'));     // tenant_id را دیتابیس می‌گذارد؛ شناسهٔ شمارنده‌دار را هم دیتابیس
+        if (!cols.length) continue;
         if (cols.some(k => !/^[a-z_]+$/.test(k))) throw Object.assign(new Error('ساختار فایل نامعتبر است.'), { status: 400 });
-        await c.query(`INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map((k, i) => '$' + (i + 1)).join(',')})`, cols.map(k => r[k]));
+        const res = await c.query(`INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map((k, i) => '$' + (i + 1)).join(',')})${serial ? ' RETURNING id' : ''}`, cols.map(k => row[k]));
+        if (serial) (idmap[t] = idmap[t] || {})[r.id] = res.rows[0].id;
       }
     }
-    for (const t of SERIAL) {                                              // شمارندهٔ شناسه‌های خودکار بعد از بازیابی
-      try { await c.query(`SELECT setval(pg_get_serial_sequence('${t}','id'), COALESCE((SELECT MAX(id) FROM ${t}), 0) + 1, false)`); } catch (e) { /* محیط تست بدون sequence */ }
-    }
+    await c.query('UPDATE invoice_lines SET cogs = ROUND(cost * base_qty) WHERE cogs = 0');      // پشتیبان‌های قدیمی cogs ندارند
+    await require('./lots').reconcile(c);                                    // پشتیبان‌های قبل از FIFO لایه ندارند؛ موجودی کالا به لایه تبدیل می‌شود
   });
 }
 
@@ -45,9 +51,11 @@ async function save(tag = '') {
   return name;
 }
 const file = name => { if (!NAME.test(name)) return null; const f = path.join(DIR(), name); return fs.existsSync(f) ? f : null; };
-function schedule() {                                                      // هر ساعت بررسی؛ اگر آخرین نسخه قدیمی‌تر از ۲۴ ساعت بود نسخهٔ جدید
-  if (!DIR()) return;
-  const tick = () => { const l = list()[0]; if (!l || Date.now() - l.mtime > 864e5) save('auto').then(n => console.log('backup', n)).catch(e => console.error('backup failed', e.message)); };
+function schedule() {                                                      // هر ساعت بررسی؛ برای هر فروشگاه فعال اگر آخرین نسخه قدیمی‌تر از ۲۴ ساعت بود نسخهٔ جدید
+  if (!BASE()) return;
+  const tick = () => asSystem(async () => (await q("SELECT id FROM tenants WHERE status='active'")).rows.map(r => r.id)).then(ids => Promise.all(ids.map(id => withTenant(id, async () => {
+    const l = list()[0]; if (!l || Date.now() - l.mtime > 864e5) console.log('backup', id, await save('auto'));
+  }).catch(e => console.error('backup failed', id, e.message))))).catch(e => console.error('backup tick failed', e.message));
   tick(); setInterval(tick, 36e5).unref();
 }
 module.exports = { dump, restore, save, list, file, schedule };

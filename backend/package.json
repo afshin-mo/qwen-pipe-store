@@ -1,4 +1,19 @@
-{ "name": "tasisatyar-api", "version": "0.1.0", "private": true, "type": "commonjs",
-  "scripts": { "start": "node src/server.js", "migrate": "node src/migrate.js", "backup": "node src/backup-cli.js", "test": "PG_MEM=1 node src/smoke.js" },
-  "dependencies": { "bcryptjs": "^2.4.3", "cors": "^2.8.5", "express": "^4.19.2", "jsonwebtoken": "^9.0.2", "pg": "^8.12.0" },
-  "devDependencies": { "pg-mem": "^3.0.5" } }
+{
+  "name": "tasisatyar-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "backup": "node src/backup-cli.js",
+    "test": "node src/smoke.js && node src/migrate-test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.12.0"
+  }
+}

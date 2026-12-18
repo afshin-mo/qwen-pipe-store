@@ -44,7 +44,9 @@ M.product = p => {
     + fld('محل انبار', inp('mLoc', p ? p.loc : ''))
     + fld('موجودی', inp('mStock', p ? p.stock : 0, 'inputmode="decimal"'))
     + fld('نقطه سفارش', inp('mMin', p ? p.min : 5, 'inputmode="numeric"'))
-    + fld('قیمت خرید', money('mCost', p ? p.cost : 0), 'مبنای محاسبه سود')
+    + (p && p.stock > 0
+    ? fld('قیمت خرید (FIFO)', '<div class="in" style="display:flex;align-items:center;min-height:42px"><b>' + U.fmt(p.cost) + '</b>&nbsp;<span class="fa xs">تومان — میانگین موجودی فعلی</span></div><input type="hidden" id="mCost" value="' + p.cost + '">', 'بهای کالا از خریدها محاسبه می‌شود (اولین ورود، اولین فروش) و دستی ویرایش نمی‌شود؛ برای تغییر، خرید جدید با قیمت جدید ثبت کنید')
+    : fld('قیمت خرید', money('mCost', p ? p.cost : 0), 'برای کالای تازه، بهای موجودی اولیه'))
     + fld('قیمت همکار *', money('mTrade', p ? p.trade : 0))
     + fld('قیمت مصرف‌کننده *', money('mRetail', p ? p.retail : 0))
     + '</div>';

@@ -1,7 +1,9 @@
+import sys, pathlib as _p; sys.path.insert(0, str(_p.Path(__file__).resolve().parent))
+from _pg import pgenv
 import asyncio, subprocess, time, urllib.request, pathlib, os, json
 from playwright.async_api import async_playwright
 ui = pathlib.Path(__file__).resolve().parents[2]
-srv = subprocess.Popen(['node','src/server.js'], cwd=ui/'backend', env=dict(os.environ, PG_MEM='1', PORT='3105', JWT_SECRET='t', ADMIN_PASS='Fresh-Pass-1', BACKUP_DIR=''), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+srv = subprocess.Popen(['node','src/server.js'], cwd=ui/'backend', env=pgenv(PORT='3105', JWT_SECRET='t', ADMIN_PASS='Fresh-Pass-1', BACKUP_DIR=''), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 async def main():
     for _ in range(40):
         try: urllib.request.urlopen('http://localhost:3105/api/health'); break

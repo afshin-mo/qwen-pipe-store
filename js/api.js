@@ -39,8 +39,10 @@ A.importDemo = async () => {
   d.users = [{ ...adm, id: me.id, name: me.name, username: me.username, role: 'admin', pass: pw }];
   const r = await A.req('POST', '/admin/import', d); await A.pull(); TY.app.refresh(); return r;
 };
-A.login = async (username, password) => {
-  const r = await A.req('POST', '/auth/login', { username, password });
+A.health = () => fetch(A.base + '/health').then(r => r.json());
+A.login = async (username, password, tenant) => {
+  const r = await A.req('POST', '/auth/login', { tenant, username, password });
+  try { if (tenant) localStorage.setItem('ty_tenant', tenant); } catch (e) {}
   tok.set(r.token); await A.pull(); return S.state.users.find(u => u.id === r.user.id);
 };
 A.changePassword = async (current, next) => { const r = await A.req('POST', '/auth/password', { current, next }); tok.set(r.token); return r; };   // توکن تازه جایگزین می‌شود؛ نشست‌های دیگر باطل می‌شوند

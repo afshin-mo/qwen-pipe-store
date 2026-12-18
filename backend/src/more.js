@@ -1,5 +1,6 @@
 /* مرجوعی، چک، تسویه حساب، مشتری/تأمین‌کننده و کاربران */
 module.exports = (app, { q, tx, can, wrap, Err, uid, r2, bcrypt, audit }) => {
+  const L = require('./lots');
   const mov = (c, pid, qty, ref, note, uidv) => c.query('INSERT INTO stock_movements(product_id,type,qty,ref,note,user_id) VALUES($1,$2,$3,$4,$5,$6)', [pid, 'return', qty, ref, note, uidv]);
   const needPos = can('pos');
 
@@ -11,6 +12,7 @@ module.exports = (app, { q, tx, can, wrap, Err, uid, r2, bcrypt, audit }) => {
       for (const l of (await c.query('SELECT * FROM invoice_lines WHERE invoice_id=$1', [inv.id])).rows) {
         await c.query('UPDATE products SET stock = stock + $1 WHERE id=$2', [l.base_qty, l.product_id]);
         await mov(c, l.product_id, l.base_qty, inv.no, 'برگشت از فروش', req.user.id);
+        await L.restoreLine(c, l.id, +l.base_qty); await L.recost(c, l.product_id);
       }
       if (inv.payment === 'credit') await c.query('UPDATE customers SET debt = CASE WHEN debt > $1::bigint THEN debt - $1::bigint ELSE 0 END WHERE id=$2', [inv.total, inv.customer_id]);
       if (inv.payment === 'check') await c.query("UPDATE checks SET status='void' WHERE invoice_no=$1 AND status='pending'", [inv.no]);
@@ -34,17 +36,18 @@ module.exports = (app, { q, tx, can, wrap, Err, uid, r2, bcrypt, audit }) => {
         const back = r2(l.base_qty * p.qty / l.qty);
         await c.query('UPDATE products SET stock = stock + $1 WHERE id=$2', [back, l.product_id]);
         await mov(c, l.product_id, back, inv.no, 'مرجوعی جزئی', req.user.id);
-        l.qty = r2(l.qty - p.qty); l.base_qty = r2(l.base_qty - back);
-        await c.query('UPDATE invoice_lines SET qty=$1, base_qty=$2 WHERE id=$3', [l.qty, l.base_qty, l.id]);
+        const cb = await L.restoreLine(c, l.id, back); await L.recost(c, l.product_id);           // برگشت به لایه‌های مصرف‌شده
+        l.qty = r2(l.qty - p.qty); l.base_qty = r2(l.base_qty - back); l.cogs = Math.max(0, +l.cogs - cb);
+        await c.query('UPDATE invoice_lines SET qty=$1, base_qty=$2, cogs=$3, cost=$4 WHERE id=$5', [l.qty, l.base_qty, l.cogs, l.base_qty > 0 ? Math.round(l.cogs / l.base_qty) : l.cost, l.id]);
       }
       const base = inv.sub - inv.auto_disc - inv.disc, rate = base > 0 ? (inv.total - base) / base : 0;
       const sub = Math.round(lines.reduce((s, l) => s + l.price * l.qty, 0)), f = inv.sub > 0 ? sub / inv.sub : 0;
       const auto = Math.round(inv.auto_disc * f), disc = Math.min(Math.round(inv.disc * f), Math.max(0, sub - auto));
       const vat = Math.round((sub - auto - disc) * rate), total = sub - auto - disc + vat, refund = inv.total - total;
-      const profit = Math.round(lines.reduce((s, l) => s + l.price * l.qty - l.cost * l.base_qty, 0) - auto - disc);
+      const profit = Math.round(lines.reduce((s, l) => s + l.price * l.qty - (+l.cogs), 0) - auto - disc);
       if (inv.payment === 'credit') await c.query('UPDATE customers SET debt = CASE WHEN debt > $1::bigint THEN debt - $1::bigint ELSE 0 END WHERE id=$2', [refund, inv.customer_id]);
       const empty = lines.every(l => +l.qty <= .001);
-      await c.query('UPDATE invoices SET sub=$1,auto_disc=$2,disc=$3,vat=$4,total=$5,profit=$6,partial=TRUE,status=$7 WHERE id=$8', [sub, auto, disc, vat, total, profit, empty ? 'returned' : 'final', inv.id]);
+      await c.query('UPDATE invoices SET sub=$1,auto_disc=$2,disc=$3,vat=$4,total=$5,profit=$6,partial=TRUE,status=$7,returned_amount=returned_amount+$9 WHERE id=$8', [sub, auto, disc, vat, total, profit, empty ? 'returned' : 'final', inv.id, refund]);
       await audit(c, req.user, 'invoice.partial_return', 'invoice', inv.no, { refund, newTotal: total, picks });
       return { refund, total };
     });

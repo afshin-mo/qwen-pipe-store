@@ -36,3 +36,9 @@ Node.js + Express + PostgreSQL
 
 ## دسترسی‌ها
 دسترسی‌های پایه: `pos discount stock catalog checks reports admin`؛ مشتق‌ها: `cost` (قیمت خرید: catalog/reports)، `profit` (reports)، `trade` (نرخ همکار: discount/catalog/reports)، `sales`، `customers`، `suppliers`، `moves`. فقط نقش `admin` همه‌کاره است. `GET /api/state` و `GET /api/products` داده‌ی بدون دسترسی را **اصلاً نمی‌فرستند**. جدول مسیر↔دسترسی در `src/smoke.js` (ROUTES) مرجع تست است.
+
+## چندمستاجری
+`POST /api/auth/login` بدنهٔ `{tenant, username, password}` (tenant فقط وقتی لازم است که بیش از یک فروشگاه باشد). `GET /api/health` → `{ok, multi}`. پنل پلتفرم: `/platform` و `/api/platform/{login,meta,tenants,tenants/:id,tenants/:id/admin-password,password,audit}` (JWT جدا؛ فقط با `PLATFORM_ADMIN_USER/PASS`). جزئیات معماری: `docs/ARCHITECTURE.md`.
+
+## FIFO و گزارش‌ها
+`GET /api/reports/pnl?from&to` (reports) — خلاصهٔ مرحله‌ای + daily/byProduct/byCategory/byCustomer/bySeller · `GET /api/reports/invoices?...&page&size&sort&dir&export=1` (reports + قابلیت reports_pro؛ فیلترها: q,status,payment,customer,user,product,category,min,max,from,to؛ `to` انتهای بازه است) · `GET /api/invoices/:id/detail` (ریز اقلام؛ بها و لایه‌ها فقط با دسترسی سود).

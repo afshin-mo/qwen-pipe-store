@@ -13,14 +13,16 @@ module.exports = (app, { q, tx, wrap, Err, bcrypt, audit, P }) => {
 
   app.put('/api/products/:id', need('catalog'), txr(async (c, { params: { id }, body: b, user }) => {
     if (!b.code || !b.name || !b.unit) throw new Err('کد، نام و واحد الزامی است.');
-    const old = (await c.query('SELECT name,cost,trade,retail FROM products WHERE id=$1', [id])).rows[0], exists = !!old;
+    const old = (await c.query('SELECT name,cost,trade,retail,stock FROM products WHERE id=$1', [id])).rows[0], exists = !!old;
+    const cost = old && +old.stock > 0 ? +old.cost : Math.round(n(b.cost));      // با FIFO بهای کالای دارای موجودی از لایه‌ها محاسبه می‌شود؛ ویرایش دستی نادیده گرفته می‌شود
     await upsert(c, 'products', id, ['code', 'name', 'brand', 'size', 'cat_id', 'unit', 'branch', 'min_stock', 'cost', 'trade', 'retail', 'location', 'active'],
-      [b.code, b.name, b.brand, b.size, b.cat || null, b.unit, n(b.branch), n(b.min), Math.round(n(b.cost)), Math.round(n(b.trade)), Math.round(n(b.retail)), b.loc, true]);
+      [b.code, b.name, b.brand, b.size, b.cat || null, b.unit, n(b.branch), n(b.min), cost, Math.round(n(b.trade)), Math.round(n(b.retail)), b.loc, true]);
     if (!exists && n(b.stock) > 0) {                                     // موجودی اولیهٔ کالای جدید با ثبت در کاردکس
       await c.query('UPDATE products SET stock=$1 WHERE id=$2', [n(b.stock), id]);
+      await require('./lots').addLot(c, id, n(b.stock), cost, 'initial', 'موجودی اولیه');
       await c.query('INSERT INTO stock_movements(product_id,type,qty,ref,note) VALUES($1,$2,$3,$4,$5)', [id, 'in', n(b.stock), 'موجودی اولیه', 'ثبت کالای جدید']);
     }
-    const nw = { cost: Math.round(n(b.cost)), trade: Math.round(n(b.trade)), retail: Math.round(n(b.retail)) };
+    const nw = { cost, trade: Math.round(n(b.trade)), retail: Math.round(n(b.retail)) };
     if (!old) await audit(c, user, 'product.create', 'product', id, { code: b.code, name: b.name, ...nw });
     else if (['cost', 'trade', 'retail'].some(k => +old[k] !== nw[k])) await audit(c, user, 'product.price', 'product', id, { name: b.name, cost: [+old.cost, nw.cost], trade: [+old.trade, nw.trade], retail: [+old.retail, nw.retail] });
     else await audit(c, user, 'product.update', 'product', id, { name: b.name });
