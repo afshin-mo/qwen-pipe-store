@@ -1,8 +1,8 @@
 /* پشتیبان‌گیری و بازیابی کامل دیتابیس به‌صورت JSON + نسخه‌های خودکار روی دیسک */
 const fs = require('fs'), path = require('path');
 const { q, tx, withTenant, asSystem, currentTenant } = require('./db');
-const TABLES = ['users', 'categories', 'settings', 'counters', 'customers', 'suppliers', 'products', 'invoices', 'invoice_lines', 'stock_lots', 'lot_consumptions', 'stock_movements', 'purchases', 'purchase_lines', 'checks', 'payments', 'expenses', 'audit_log'];
-const SERIAL = ['invoice_lines', 'stock_lots', 'lot_consumptions', 'stock_movements', 'purchase_lines', 'audit_log'];
+const TABLES = ['users', 'categories', 'settings', 'counters', 'customers', 'suppliers', 'products', 'invoices', 'invoice_lines', 'stock_lots', 'lot_consumptions', 'stock_movements', 'purchases', 'purchase_lines', 'checks', 'payments', 'expenses', 'expense_categories', 'owner_draws', 'sms_log', 'branding', 'audit_log'];
+const SERIAL = ['invoice_lines', 'stock_lots', 'lot_consumptions', 'stock_movements', 'purchase_lines', 'sms_log', 'audit_log'];
 const BASE = () => (process.env.BACKUP_DIR === undefined ? path.join(__dirname, '..', 'backups') : process.env.BACKUP_DIR);
 const DIR = () => (BASE() ? path.join(BASE(), currentTenant() || 'none') : '');          // هر فروشگاه پوشهٔ جدا
 const KEEP = () => +(process.env.BACKUP_KEEP || 14);

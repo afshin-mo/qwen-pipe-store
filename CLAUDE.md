@@ -23,3 +23,6 @@ cd backend && npm install && npm test                       # smoke چندمست
 bash tests/run-all.sh                                        # smoke + همهٔ e2e (Playwright + psql)
 cd backend && DATABASE_URL=postgres://ty:ty@127.0.0.1:5432/tytest RESET_DB=1 PORT=3000 node src/server.js   # اجرای محلی؛ http://localhost:3000/?api=1 (admin / 1234)
 ```
+
+## نکتهٔ نوبت چهارم
+ماژول‌های جدید: `js/importer.js` (اعتبارسنجی اکسل — هم در مرورگر هم سرور require می‌شود؛ فقط مسیر نسبی `../../js/importer.js`)، `js/xl.js`، `js/club.js`، `js/sms.js`، `js/brand.js`، `js/sync.js`، `sw.js` (ریشه؛ در Dockerfile کپی می‌شود)، `backend/src/{excel,finance,sms,branding,idem,crypto}.js`، migration `004`. تست جدید: `backend/src/smoke2.js` و `tests/e2e/15–17`. جزئیات و محدودیت‌ها: `docs/STATUS.md`.

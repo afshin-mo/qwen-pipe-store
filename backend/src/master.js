@@ -51,7 +51,7 @@ module.exports = (app, { q, tx, wrap, Err, bcrypt, audit, P }) => {
     await c.query('DELETE FROM customers WHERE id=$1', [id]); if (o) await audit(c, user, 'customer.delete', 'customer', id, o);
   }));
 
-  app.put('/api/suppliers/:id', need('stock', 'catalog', 'checks'), txr(async (c, { params: { id }, body: b, user }) => { if (!b.name) throw new Err('نام الزامی است.'); await upsert(c, 'suppliers', id, ['name', 'kind'], [b.name, b.group]); await audit(c, user, 'supplier.save', 'supplier', id, { name: b.name }); }));
+  app.put('/api/suppliers/:id', need('stock', 'catalog', 'checks'), txr(async (c, { params: { id }, body: b, user }) => { if (!b.name) throw new Err('نام الزامی است.'); await upsert(c, 'suppliers', id, ['name', 'kind', 'phone'], [b.name, b.group, b.phone || '']); await audit(c, user, 'supplier.save', 'supplier', id, { name: b.name }); }));
   app.delete('/api/suppliers/:id', need('stock', 'catalog'), txr(async (c, { params: { id }, user }) => {
     if ((await c.query('SELECT 1 FROM purchases WHERE supplier_id=$1', [id])).rowCount) throw new Err('این تأمین‌کننده سابقهٔ خرید دارد و قابل حذف نیست.', 409);
     await c.query('DELETE FROM suppliers WHERE id=$1', [id]); await audit(c, user, 'supplier.delete', 'supplier', id);

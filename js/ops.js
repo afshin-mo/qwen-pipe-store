@@ -2,9 +2,9 @@
 (() => {
 const U = TY.u, S = TY.s, UI = TY.ui, V = TY.v = TY.v || {};
 const O = {tab:'buy', sup:'', lines:[{pid:'', qty:'', cost:''}], pay:'credit', cnt:{}, kp:'all', kq:''};
-const ALL_TABS = [['buy','خرید و ورود کالا','stock'],['count','انبارگردانی','stock'],['kardex','گردش کالا','moves'],['exp','هزینه و سود و زیان','reports']];
+const ALL_TABS = [['buy','خرید و ورود کالا','stock'],['count','انبارگردانی','stock'],['kardex','گردش کالا','moves'],['exp','هزینه و سود و زیان','reports'],['draw','برداشت مالک','admin']];
 const tabs = () => ALL_TABS.filter(t => S.can(t[2]));
-const EXP = ['اجاره','حقوق','حمل و باربری','انرژی و قبوض','تعمیرات','سایر'];
+const EXP = () => (S.state.expenseCats || []).map(c => c.name);
 const TYPE = {sale:'فروش', return:'برگشت', in:'ورود (خرید)', adjust:'تعدیل انبارگردانی'};
 const opt = (a, sel) => a.map(x => '<option value="' + x[0] + '" ' + (x[0] === sel ? 'selected' : '') + '>' + U.esc(x[1]) + '</option>').join('');
 const prodOpts = sel => '<option value="">انتخاب کالا…</option>' + opt(S.state.products.map(p => [p.id, p.code + ' — ' + p.name]), sel);
@@ -69,18 +69,36 @@ async function loadK(root) {
 function exp(root) {
   const ex = S.state.expenses || [], fin = S.fin().filter(i => S.inP(i, 'monthly')), e = ex.filter(x => S.inP({ts: x.ts}, 'monthly'));
   const sales = U.sum(fin, i => i.total), gp = U.sum(fin, i => i.profit), tx = U.sum(e, x => x.amount), net = gp - tx;
+  const dr = U.sum((S.state.ownerDraws || []).filter(x => S.inP({ts: x.ts}, 'monthly')), x => x.amount), showDr = S.can('admin');
   const card = (t, v, c) => '<div class="card p"><div class="fa xs">' + t + '</div><b style="font-size:17px;color:' + (c || 'inherit') + '">' + U.money(v) + '</b></div>';
   const rows = ex.slice().sort((a, b) => b.ts - a.ts).map(x => '<tr><td>' + U.jalali(x.ts) + '</td><td>' + U.esc(x.cat) + '</td><td class="fa xs">' + U.esc(x.note || '') + '</td><td class="m"><b>' + U.fmt(x.amount) + '</b></td><td><button class="ib s" data-xd="' + x.id + '">' + U.icon('trash', 13) + '</button></td></tr>').join('');
   return '<div class="fx" style="gap:12px;flex-wrap:wrap;margin-bottom:12px"><div style="flex:1;min-width:150px">' + card('فروش ' + S.pLabel('monthly'), sales) + '</div><div style="flex:1;min-width:150px">' + card('سود ناخالص', gp) + '</div>'
-    + '<div style="flex:1;min-width:150px">' + card('هزینه‌های ماه', tx, 'var(--war)') + '</div><div style="flex:1;min-width:150px">' + card('سود خالص', net, net < 0 ? 'var(--dan)' : 'var(--acc2)') + '</div></div>'
-    + '<div class="card p"><div class="fx" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><select class="sel" id="xC" style="width:160px">' + EXP.map(x => '<option>' + x + '</option>').join('') + '</select>'
-    + '<input class="in money" id="xA" placeholder="مبلغ (تومان)" style="width:150px"><input class="in" id="xN" placeholder="توضیح" style="flex:1;min-width:140px"><button class="btn pri" id="xAdd">ثبت هزینه</button></div>'
+    + '<div style="flex:1;min-width:150px">' + card('هزینه‌های ماه', tx, 'var(--war)') + '</div><div style="flex:1;min-width:150px">' + card('سود خالص', net, net < 0 ? 'var(--dan)' : 'var(--acc2)') + '</div>'
+    + (showDr ? '<div style="flex:1;min-width:150px">' + card('سود پس از برداشت مالک', net - dr, net - dr < 0 ? 'var(--dan)' : 'var(--acc2)') + '</div>' : '') + '</div>'
+    + '<div class="card p"><div class="fx" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><select class="sel" id="xC" style="width:160px">' + EXP().map(x => '<option>' + U.esc(x) + '</option>').join('') + '</select>'
+    + '<button class="btn gh s" id="xCats" title="افزودن، تغییر نام و حذف دسته‌ها">' + U.icon('tag', 14) + ' دسته‌ها</button><input class="in money" id="xA" placeholder="مبلغ (تومان)" style="width:150px"><input class="in" id="xN" placeholder="توضیح" style="flex:1;min-width:140px"><button class="btn pri" id="xAdd">ثبت هزینه</button></div>'
     + '<div class="tw" style="max-height:340px"><table class="tb"><thead><tr><th>تاریخ</th><th>گروه</th><th>توضیح</th><th>مبلغ</th><th></th></tr></thead><tbody id="xBody">' + (rows || '<tr><td colspan="5" class="mu">هزینه‌ای ثبت نشده است.</td></tr>') + '</tbody></table></div></div>';
+}
+
+/* ---- برداشت مدیر/مالک: هزینه نیست؛ از سود کم نمی‌شود ولی نقدینگی و «سود پس از برداشت» را کم می‌کند ---- */
+function draw(root) {
+  const all = (S.state.ownerDraws || []).slice().sort((a, b) => b.ts - a.ts), mon = all.filter(x => S.inP({ts: x.ts}, 'monthly'));
+  const fin = S.fin().filter(i => S.inP(i, 'monthly')), gp = U.sum(fin, i => i.profit), ex = U.sum((S.state.expenses || []).filter(x => S.inP({ts: x.ts}, 'monthly')), x => x.amount), net = gp - ex, dm = U.sum(mon, x => x.amount);
+  const card = (t, v, c, sub) => '<div class="card p"><div class="fa xs">' + t + '</div><b style="font-size:17px;color:' + (c || 'inherit') + '">' + U.money(v) + '</b>' + (sub ? '<div class="fa xs">' + sub + '</div>' : '') + '</div>';
+  const rows = all.map(x => '<tr><td>' + U.jalali(x.ts) + '</td><td class="fa xs">' + U.esc(x.note || '') + '</td><td class="m"><b>' + U.fmt(x.amount) + '</b></td><td><button class="ib s" data-dd="' + x.id + '">' + U.icon('trash', 13) + '</button></td></tr>').join('');
+  return '<div class="fx" style="gap:12px;flex-wrap:wrap;margin-bottom:12px">'
+    + '<div style="flex:1;min-width:150px">' + card('برداشت ' + S.pLabel('monthly'), dm, 'var(--war)', U.num(mon.length) + ' برداشت') + '</div>'
+    + '<div style="flex:1;min-width:150px">' + card('سود خالص ماه', net, net < 0 ? 'var(--dan)' : 'var(--acc2)', 'قبل از برداشت') + '</div>'
+    + '<div style="flex:1;min-width:150px">' + card('سود پس از برداشت', net - dm, net - dm < 0 ? 'var(--dan)' : 'var(--acc2)') + '</div>'
+    + '<div style="flex:1;min-width:150px">' + card('موجودی نقد و بانک', S.cash(), null, 'پس از کسر برداشت‌ها') + '</div></div>'
+    + '<div class="card p"><div class="fx" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><input class="in money" id="dA" placeholder="مبلغ برداشت (تومان)" style="width:180px"><input class="in" id="dN" placeholder="توضیح (مثلاً خرج شخصی)" style="flex:1;min-width:160px"><button class="btn pri" id="dAdd">ثبت برداشت</button></div>'
+    + '<div class="tw" style="max-height:340px"><table class="tb"><thead><tr><th>تاریخ</th><th>توضیح</th><th>مبلغ</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="mu">برداشتی ثبت نشده است.</td></tr>') + '</tbody></table></div>'
+    + '<p class="fa xs" style="margin-top:8px">برداشت مالک جزو هزینه‌های فروشگاه نیست؛ سود خالص را تغییر نمی‌دهد و فقط نقدینگی و سود پس از برداشت را کم می‌کند.</p></div>';
 }
 
 V.ops = {render(root) {
   if (!tabs().some(t => t[0] === O.tab) && tabs()[0]) O.tab = tabs()[0][0];
-  const body = {buy, count, kardex, exp}[O.tab](root);
+  const body = {buy, count, kardex, exp, draw}[O.tab](root);
   root.innerHTML = '<div class="hd"><div><h2>خرید، انبارگردانی و هزینه‌ها</h2><div class="sub">ورود کالا از تأمین‌کننده، شمارش فیزیکی، کاردکس و سود خالص</div></div></div>'
     + '<div class="fx" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">' + tabs().map(t => '<button class="chip ' + (O.tab === t[0] ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
   UI.money(root);
@@ -105,8 +123,10 @@ V.ops = {render(root) {
       const hold = f => (TY.api && TY.api.on ? TY.api.tx(f) : f());   // میانگین‌گیری قیمت یک عملیات مالی است نه ویرایش کالا
       hold(() => S.commit(st => {
         ls.forEach(l => { const p = st.products.find(x => x.id === l.pid), q = num(l.qty), c = num(l.cost);
-          p.cost = Math.round((p.stock * p.cost + q * c) / (p.stock + q)); p.stock = U.r2(p.stock + q);
+          if (S.L.on(st)) { S.L.add(st, p.id, q, c, 'purchase', ref); p.stock = U.r2(p.stock + q); S.L.recost(st, p.id); }     // FIFO: هر خرید یک لایه با بهای خودش
+          else { p.cost = Math.round((p.stock * p.cost + q * c) / (p.stock + q)); p.stock = U.r2(p.stock + q); }
           S.mov(st, {pid: p.id, type: 'in', qty: q, ref, note: 'خرید از ' + sup.name}); });
+        (st.purchases = st.purchases || []).push({id: U.uid('pu'), ts: Date.now(), sid: sup.id, pay: O.pay, ref, lines: ls.map(l => ({pid: l.pid, qty: num(l.qty), cost: num(l.cost)}))});
         const s = st.suppliers.find(x => x.id === sup.id); s.total = (s.total || 0) + total;
         if (O.pay === 'credit') s.balance = (s.balance || 0) + total;
       }, {sound: 'ok'}));
@@ -122,7 +142,7 @@ V.ops = {render(root) {
       if (!await UI.confirm({title:'اعمال انبارگردانی', msg:'موجودی سیستم مطابق شمارش واقعی اصلاح و در گردش کالا ثبت شود؟', ok:'اعمال کن', danger:false})) return;
       S.commit(st => { Object.keys(O.cnt).forEach(id => { const p = st.products.find(x => x.id === id), v = O.cnt[id];
         if (!p || v === '') return; const d = U.r2(num(v) - p.stock);
-        if (Math.abs(d) > .001) { p.stock = U.r2(num(v)); S.mov(st, {pid: id, type: 'adjust', qty: d, ref: 'انبارگردانی', note: 'تعدیل مغایرت'}); } }); }, {sound: 'ok'});
+        if (Math.abs(d) > .001) { p.stock = U.r2(num(v)); S.L.sync(st, id); S.mov(st, {pid: id, type: 'adjust', qty: d, ref: 'انبارگردانی', note: 'تعدیل مغایرت'}); } }); }, {sound: 'ok'});
       if (TY.api && TY.api.on) TY.api.job(() => TY.api.req('POST', '/stocktake', { counts: Object.keys(O.cnt).filter(k => O.cnt[k] !== '').map(k => ({ productId: k, counted: num(O.cnt[k]) })) }));
       O.cnt = {}; UI.toast('مغایرت‌ها اعمال شد.', 'ok');
     };
@@ -132,15 +152,56 @@ V.ops = {render(root) {
     if (API()) loadK(root); else TY.pg.attach(U.$('#kBody', root), 'kardex');
     U.$('#kQ', root).oninput = U.debounce(e => { O.kq = e.target.value; TY.pg.get('kardex').page = 1; again(); const n = U.$('#kQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250);
   }
+  if (O.tab === 'draw') {
+    U.$('#dAdd', root).onclick = () => {
+      const a = num(U.$('#dA', root).value); if (a <= 0) return UI.toast('مبلغ برداشت را وارد کنید.', 'warn');
+      const d = {id: U.uid('dr'), amount: a, note: U.$('#dN', root).value.trim()};
+      S.commit(st => { (st.ownerDraws = st.ownerDraws || []).push({ts: Date.now(), ...d}); }, {sound: 'ok', msg: 'برداشت ثبت شد.'});
+      if (API()) TY.api.job(() => TY.api.req('POST', '/owner-draws', d));
+    };
+    U.$$('[data-dd]', root).forEach(b => b.onclick = async () => {
+      if (!await UI.confirm({title: 'حذف برداشت', msg: 'این برداشت حذف شود؟', ok: 'حذف کن'})) return;
+      const id = b.dataset.dd; S.commit(st => { st.ownerDraws = (st.ownerDraws || []).filter(x => x.id !== id); }, {sound: 'click'});
+      if (API()) TY.api.job(() => TY.api.req('DELETE', '/owner-draws/' + id));
+    });
+  }
   if (O.tab === 'exp') {
     TY.pg.attach(U.$('#xBody', root), 'exp');
     U.$('#xAdd', root).onclick = () => {
       const a = num(U.$('#xA', root).value); if (a <= 0) return UI.toast('مبلغ هزینه را وارد کنید.', 'warn');
-      const ex = {cat: U.$('#xC', root).value, amount: a, note: U.$('#xN', root).value.trim()};
-      S.commit(st => { (st.expenses = st.expenses || []).push({id: U.uid('ex'), ts: Date.now(), ...ex}); }, {sound: 'ok'});
+      const ex = {id: U.uid('ex'), cat: U.$('#xC', root).value, amount: a, note: U.$('#xN', root).value.trim()};
+      S.commit(st => { (st.expenses = st.expenses || []).push({ts: Date.now(), ...ex}); }, {sound: 'ok'});
       if (TY.api && TY.api.on) TY.api.job(() => TY.api.req('POST', '/expenses', ex));
     };
-    U.$$('[data-xd]', root).forEach(b => b.onclick = () => S.commit(st => { st.expenses = (st.expenses || []).filter(x => x.id !== b.dataset.xd); }, {sound: 'click'}));
+    U.$$('[data-xd]', root).forEach(b => b.onclick = () => { const id = b.dataset.xd; S.commit(st => { st.expenses = (st.expenses || []).filter(x => x.id !== id); }, {sound: 'click'}); if (API()) TY.api.job(() => TY.api.req('DELETE', '/expenses/' + id)); });
+    U.$('#xCats', root).onclick = () => V.ops.catManager();
   }
 }};
+
+/* مدیریت دستهٔ هزینه: افزودن، تغییر نام (هزینه‌های قبلی هم‌نام می‌شوند) و حذف (فقط اگر هزینه‌ای ندارد) */
+V.ops.catManager = () => {
+  const draw = el => {
+    const list = S.state.expenseCats || [], used = n => (S.state.expenses || []).filter(x => x.cat === n).length;
+    U.$('#cmList', el).innerHTML = list.map(c => '<div class="fx" style="gap:8px;margin-bottom:8px"><input class="in" data-cn="' + c.id + '" value="' + U.esc(c.name) + '" maxlength="40"><span class="fa xs nw">' + (used(c.name) ? U.num(used(c.name)) + ' هزینه' : 'بدون هزینه') + '</span><button class="ib s" data-cd="' + c.id + '" ' + (used(c.name) ? 'disabled title="دارای هزینه است"' : '') + '>' + U.icon('trash', 13) + '</button></div>').join('') || '<div class="mu sm">دسته‌ای نیست.</div>';
+    U.$$('[data-cn]', el).forEach(i => i.onchange = () => {
+      const id = i.dataset.cn, name = i.value.replace(/\s+/g, ' ').trim(), c = (S.state.expenseCats || []).find(x => x.id === id);
+      if (!name) { i.value = c.name; return UI.toast('نام دسته خالی نباشد.', 'warn'); }
+      if ((S.state.expenseCats || []).some(x => x.id !== id && x.name === name)) { i.value = c.name; return UI.toast('این دسته قبلاً هست.', 'warn'); }
+      const old = c.name; S.commit(st => { st.expenseCats.find(x => x.id === id).name = name; (st.expenses || []).forEach(x => { if (x.cat === old) x.cat = name; }); }, {sound: 'click'});
+      if (API()) TY.api.job(() => TY.api.req('PUT', '/expense-categories/' + id, {name}));
+      draw(el);
+    });
+    U.$$('[data-cd]', el).forEach(b => b.onclick = () => { const id = b.dataset.cd; S.commit(st => { st.expenseCats = st.expenseCats.filter(x => x.id !== id); }, {sound: 'click'}); if (API()) TY.api.job(() => TY.api.req('DELETE', '/expense-categories/' + id)); draw(el); });
+  };
+  UI.modal({title: 'دسته‌های هزینه', sub: 'برای هزینه‌های فروشگاه', size: 's',
+    body: '<div id="cmList"></div><div class="fx" style="gap:8px;margin-top:10px"><input class="in" id="cmNew" placeholder="دستهٔ جدید (مثلاً بیمه)" maxlength="40"><button class="btn pri" id="cmAdd">افزودن</button></div>',
+    mount: (el, close) => {
+      draw(el);
+      const add = () => { const n = U.$('#cmNew', el).value.replace(/\s+/g, ' ').trim(); if (!n) return;
+        if ((S.state.expenseCats || []).some(x => x.name === n)) return UI.toast('این دسته قبلاً هست.', 'warn');
+        const id = U.uid('xc'); S.commit(st => { st.expenseCats.push({id, name: n}); }, {sound: 'ok'}); if (API()) TY.api.job(() => TY.api.req('PUT', '/expense-categories/' + id, {name: n}));
+        U.$('#cmNew', el).value = ''; draw(el); };
+      U.$('#cmAdd', el).onclick = add; U.$('#cmNew', el).onkeydown = e => { if (e.key === 'Enter') add(); };
+    }, foot: '<button class="btn gh" data-x2>بستن</button>'});
+};
 })();

@@ -55,7 +55,7 @@ V.accounting = {render(root) {
     + '<div class="card st"><div class="l">' + U.icon('wallet',16) + ' موجودی نقد و بانک</div><div class="val"><span data-cu="' + S.cash() + '">۰</span> <small>تومان</small></div><div class="s">شامل وصول چک‌ها و تسویه‌های نقدی</div></div>'
     + '<div class="card st click" id="aRec"><div class="l">' + U.icon('users',16) + ' مطالبات از همکاران</div><div class="val"><span data-cu="' + S.rec() + '">۰</span> <small>تومان</small></div><div class="s">نسیه باز و چک برگشتی · مشاهده حساب‌ها ←</div></div>'
     + '<div class="card st"><div class="l">' + U.icon('bank',16) + ' بدهی به کارخانجات</div><div class="val"><span data-cu="' + S.pay() + '">۰</span> <small>تومان</small></div><div class="s">' + supLine + '</div></div>'
-    + '</div>'
+    + '</div>' + (TY.club ? TY.club.board() : '')
     + '<div class="card"><div class="ptb">'
     + '<div class="seg" id="aTab"><button class="' + (A.tab === 'all' ? 'on' : '') + '" data-t="all">همه</button>'
     + '<button class="' + (A.tab === 'in' ? 'on' : '') + '" data-t="in">دریافتی</button>'
@@ -77,6 +77,7 @@ V.accounting = {render(root) {
   }, 200));
   q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); A.q = ''; TY.app.refresh(); } });
   U.$('#aRec', root).addEventListener('click', () => TY.app.go('installers'));
+  if (TY.club) TY.club.bind(root);
   const nw = U.$('#aNew', root), sp = U.$('#aSup', root), pr = U.$('#aPrint', root);
   if (nw) nw.addEventListener('click', () => M.check('in'));
   if (sp) sp.addEventListener('click', () => M.supPay());
@@ -516,6 +517,7 @@ V.settings = {render(root) {
     UI.closeAll(); TY.app.refresh();
     UI.toast('داده‌های دمو بازسازی شد.', 'info');
   });
+  if (TY.settingsExt) TY.settingsExt(root);
 }};
 
 /* ================= دسته‌بندی ================= */

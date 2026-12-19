@@ -1,0 +1,105 @@
+/* لایهٔ ظاهر (polish): عمق، بافت نقشه‌کشی، جدول‌های خواناتر، ورود، و استایل بخش‌های جدید. فقط افزودنی است؛ پالت و توکن‌ها همان base.css هستند. */
+:root{--grad-pri:linear-gradient(135deg,#0F3A5E 0%,#0B2438 60%,#0A1D2E 100%);--bp:rgba(30,118,200,.07);--card-hi:inset 0 1px 0 rgba(255,255,255,.6)}
+[data-theme="dark"]{--grad-pri:linear-gradient(135deg,#2A86D6 0%,#1E76C8 55%,#1767B0 100%);--bp:rgba(99,179,232,.07);--card-hi:inset 0 1px 0 rgba(255,255,255,.04)}
+body{background:radial-gradient(1200px 520px at 85% -10%,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%),radial-gradient(900px 480px at -10% 105%,color-mix(in srgb,var(--inf) 7%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
+
+/* ---- ساختار: سایدبار به‌صورت پنل، تاپ‌بار شیشه‌ای ---- */
+#sidebar{background:color-mix(in srgb,var(--sur) 72%,var(--bg));border-inline-start:1px solid var(--line);backdrop-filter:blur(10px)}
+.sb-head{border-bottom:1px solid var(--line);margin-bottom:6px}
+.sb-mark{color:var(--acc2)}.sb-mark.sb-img{width:34px;height:34px;object-fit:contain;border-radius:9px;background:var(--sur);padding:2px;border:1px solid var(--line)}
+.sb-glide{box-shadow:0 8px 20px -6px color-mix(in srgb,var(--pill) 55%,transparent)!important;background:var(--grad-pri)!important}
+.sb-label{display:flex;align-items:center;gap:8px}.sb-label::after{content:"";flex:1;height:1px;background:var(--line)}
+.sb-link{transition:background .15s,color .15s,transform .15s}.sb-link:hover:not(.on){transform:translateX(-2px)}
+#topbar{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px) saturate(1.3);border-bottom:1px solid transparent;transition:border-color .2s}
+#page:not(:empty){animation:pgIn .35s var(--spring) both}
+@keyframes pgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.uchip{border:1px solid var(--line);box-shadow:var(--sh);transition:box-shadow .2s}.uchip:hover{box-shadow:var(--sh2)}
+
+/* ---- کارت‌ها و آمار ---- */
+.card{box-shadow:var(--sh),var(--card-hi);transition:box-shadow .22s,transform .22s,border-color .22s}
+.card.st,.stats .card{position:relative;overflow:hidden}
+.stats .card.st::before{content:"";position:absolute;inset-inline-start:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--acc);opacity:.8}
+.stats .card.st:hover{transform:translateY(-3px);box-shadow:var(--sh2)}
+.stats .card.st .l{display:flex;align-items:center;gap:7px;color:var(--mu);font-weight:700;font-size:12px}
+.stats .card.st .val{font-weight:900;letter-spacing:-.3px}
+.hd h2{position:relative;padding-inline-start:14px}.hd h2::before{content:"";position:absolute;inset-inline-start:0;top:.32em;bottom:.32em;width:4px;border-radius:4px;background:linear-gradient(var(--acc),var(--inf))}
+.hd .sub{margin-top:2px}
+
+/* ---- دکمه‌ها و فرم ---- */
+.btn{transition:transform .12s,box-shadow .18s,background .18s,border-color .18s}
+.btn.pri{background:var(--grad-pri);border-color:transparent;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--pill) 70%,transparent)}
+.btn.pri:hover{filter:brightness(1.1);background:var(--grad-pri);box-shadow:0 10px 22px -8px color-mix(in srgb,var(--pill) 80%,transparent)}
+.in,.sel,.ta{transition:border-color .15s,box-shadow .15s,background .15s}
+.in:focus,.sel:focus,.ta:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--ring);outline:0}
+.chip{transition:all .15s}.chip.on{box-shadow:0 6px 14px -6px color-mix(in srgb,var(--pill) 70%,transparent);background:var(--grad-pri)}
+.chip.on b{opacity:.85}
+
+/* ---- جدول ---- */
+.tw{border-radius:14px;border:1px solid var(--line);background:var(--sur)}
+.tb thead th{background:color-mix(in srgb,var(--sur2) 70%,var(--sur));border-bottom:1px solid var(--line2);letter-spacing:.2px}
+.tb tbody tr:nth-child(even){background:color-mix(in srgb,var(--sur2) 42%,transparent)}
+.tb tbody tr:hover{background:color-mix(in srgb,var(--acc) 7%,var(--sur))}
+.tb td.m{font-weight:600}
+.empty{padding:34px 10px;color:var(--fa);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty svg{opacity:.5}
+
+/* ---- داشبورد: بنر نقشه‌کشی ---- */
+.hero,.dash-hero,.welcome{background:linear-gradient(120deg,color-mix(in srgb,var(--acc) 8%,var(--sur)),var(--sur) 60%),repeating-linear-gradient(0deg,transparent 0 23px,var(--bp) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,var(--bp) 23px 24px);background-blend-mode:normal}
+
+/* ---- ورود ---- */
+#login{background:radial-gradient(900px 600px at 20% 10%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 65%),radial-gradient(700px 500px at 90% 90%,color-mix(in srgb,var(--inf) 14%,transparent),transparent 65%),repeating-linear-gradient(0deg,transparent 0 31px,var(--bp) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,var(--bp) 31px 32px),var(--bg)}
+.lg .lgt{font-size:30px;font-weight:900;letter-spacing:-.5px;background:linear-gradient(90deg,var(--tx),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lgb{filter:drop-shadow(0 18px 30px color-mix(in srgb,var(--acc) 12%,transparent))}
+.lgc,.lg .card{backdrop-filter:blur(8px)}
+
+/* ---- بخش‌های جدید ---- */
+.syncb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:99px;font-size:12px;font-weight:800;border:1px solid var(--line2);background:var(--sur);color:var(--mu);cursor:pointer;white-space:nowrap}
+.syncb.war{color:var(--war);border-color:color-mix(in srgb,var(--war) 45%,var(--line2));background:color-mix(in srgb,var(--war) 12%,var(--sur));animation:pulse 2.2s infinite}
+.syncb.bad{color:var(--dan);border-color:color-mix(in srgb,var(--dan) 45%,var(--line2));background:color-mix(in srgb,var(--dan) 12%,var(--sur))}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--war) 40%,transparent)}50%{box-shadow:0 0 0 6px transparent}}
+.logo-prev{width:92px;height:92px;border-radius:18px;border:1px dashed var(--line2);background:repeating-conic-gradient(var(--sur2) 0 25%,var(--sur) 0 50%) 0 0/16px 16px;display:grid;place-items:center;overflow:hidden}
+.logo-prev img{max-width:100%;max-height:100%;object-fit:contain}
+.clubrow td{background:transparent}.clubdet td{background:color-mix(in srgb,var(--acc) 4%,var(--sur2));border-bottom:1px solid var(--line2)}
+.xr-bad td{background:color-mix(in srgb,var(--dan) 7%,transparent)!important}
+.note{padding:9px 12px;border-radius:12px;font-size:12px;border:1px solid var(--line2);background:var(--sur2)}
+.note.bad{color:var(--dan);border-color:color-mix(in srgb,var(--dan) 35%,var(--line2));background:color-mix(in srgb,var(--dan) 8%,var(--sur))}
+.note.good{color:var(--acc2);border-color:color-mix(in srgb,var(--acc) 30%,var(--line2));background:color-mix(in srgb,var(--acc) 8%,var(--sur))}
+#xlRoot details summary{list-style:none}#xlRoot details summary::before{content:"◂ ";color:var(--fa)}#xlRoot details[open] summary::before{content:"▾ "}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+
+/* ---- موبایل ---- */
+@media(max-width:700px){.syncb span{display:none}.syncb{padding:0 10px}.hd h2::before{width:3px}}
+@media print{#sidebar,#topbar,.syncb{display:none!important}}
+
+/* ===== موبایل: انبار به‌صورت کارت، نوار شناور سبد، منوی بالا ===== */
+.pcbar{display:none}
+@media(max-width:900px){
+  /* فروش سریع: تب‌ها چسبان؛ نوار شناور سبد بالای منوی پایین (همیشه در دسترس، حتی وسط اسکرول لیست کالا) */
+  #ptabs{position:sticky;top:calc(var(--tb) + 2px);z-index:8;box-shadow:var(--sh);backdrop-filter:blur(10px)}
+  .pcbar{display:flex;align-items:center;gap:10px;position:fixed;inset-inline:12px;bottom:calc(var(--mn) + env(safe-area-inset-bottom) + 10px);z-index:44;padding:12px 16px;border-radius:16px;background:var(--grad-pri);color:#fff;border:0;box-shadow:0 14px 30px -10px rgba(10,29,46,.6);font-weight:800;font-size:14px;cursor:pointer;animation:pcIn .25s var(--spring) both}
+  .pcbar[hidden]{display:none}
+  .pcbar .pcb-i{position:relative;display:inline-flex}.pcbar .cnt{position:absolute;top:-8px;inset-inline-start:-10px;min-width:18px;height:18px;border-radius:9px;background:var(--war,#f59e0b);color:#111;font-size:11px;font-style:normal;display:grid;place-items:center;padding:0 4px}
+  .pcbar .pcb-t{flex:1;text-align:start}.pcbar b{font-variant-numeric:tabular-nums}
+  @keyframes pcIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .subm{bottom:calc(var(--mn) + 8px)}
+  #page{padding-bottom:calc(var(--mn) + 96px)}
+}
+@media(max-width:700px){
+  .strip{display:none}
+  .hd{flex-direction:column;align-items:stretch;gap:10px}.hd .ha{display:flex;flex-wrap:wrap;gap:8px}.hd .ha .btn{flex:1 1 auto;justify-content:center}
+  .ptb{flex-wrap:wrap}.ptb .sel{width:auto!important;flex:1 1 130px}.ptb .sb{flex:1 1 100%}
+  .tb:has(#wbody){min-width:0!important;width:100%;display:block}
+  #whead{display:none}
+  #wbody{display:block}#wbody tr.wcr{display:block;border:0}#wbody tr.wcr>td{display:block;padding:6px 10px;border:0}
+  .tb tbody tr.wcr:nth-child(even){background:transparent}
+  .tw:has(#wbody){border:0;background:transparent;max-height:none!important;overflow:visible}
+  .wc{border:1px solid var(--line);border-radius:16px;background:var(--sur);padding:12px 12px 10px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:9px}
+  .wc1{display:flex;align-items:flex-start;gap:10px}.wc1 .wn{flex:1;min-width:0;font-size:14px;line-height:1.5}.wc1 .wn small{font-size:11px;margin-top:2px}
+  .wc1 input[type=checkbox]{width:20px;height:20px;margin-top:2px;flex:0 0 auto}.wst{flex:0 0 auto;text-align:end}
+  .wc2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--mu)}
+  .wc3{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--sur2)}.wc3 .bg{align-self:flex-start}
+  .wc3>div:not(.wc4){display:flex;flex-direction:column;gap:2px}.wc3 small{font-size:10.5px;color:var(--fa);font-weight:700}.wc3 b{font-size:13px;font-variant-numeric:tabular-nums}
+  .wc4 .acts{justify-content:flex-end;gap:6px}.wc4 .ib{width:38px;height:38px}
+  #wfoot{position:sticky;bottom:calc(var(--mn) + 6px);background:var(--sur);border-radius:12px;box-shadow:var(--sh);z-index:4}
+  .tbl-scroll,.tw{-webkit-overflow-scrolling:touch}
+}

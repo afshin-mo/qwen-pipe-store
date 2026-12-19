@@ -20,6 +20,7 @@ module.exports = (app, { q, can, canAny, feat, wrap, Err, P }) => {
       COALESCE(SUM((SELECT SUM(l.cogs) FROM invoice_lines l WHERE l.invoice_id = i.id)),0) cogs FROM invoices i WHERE i.status='final' AND i.ts >= $1 AND i.ts < $2`, p)).rows[0];
     const other = (await q(`SELECT status, COUNT(*) n, COALESCE(SUM(total),0) total FROM invoices i WHERE i.status IN ('cancelled','returned') AND i.ts >= $1 AND i.ts < $2 GROUP BY status`, p)).rows;
     const exp = (await q('SELECT cat, COALESCE(SUM(amount),0) amount, COUNT(*) n FROM expenses WHERE ts >= $1 AND ts < $2 GROUP BY cat ORDER BY SUM(amount) DESC', p)).rows.map(r => ({ cat: r.cat, amount: N(r.amount), count: N(r.n) }));
+    const dr = P.has(req.user, 'admin') ? (await q('SELECT COALESCE(SUM(amount),0) v, COUNT(*) n FROM owner_draws WHERE ts >= $1 AND ts < $2', p)).rows[0] : { v: 0, n: 0 };   // برداشت مالک هزینه نیست؛ فقط به «سود پس از برداشت» اثر دارد
     const gross = N(s.gross), discounts = N(s.auto) + N(s.manual), net = gross - discounts, cogs = N(s.cogs), gp = net - cogs, expTotal = exp.reduce((a, x) => a + x.amount, 0);
     const info = st => { const r = other.find(x => x.status === st); return { count: r ? N(r.n) : 0, total: r ? N(r.total) : 0 }; };
     const daily = (await q(`SELECT to_char(i.ts, 'YYYY-MM-DD') AS day, COUNT(*) invoices, SUM(${NET}) net, SUM((SELECT SUM(l.cogs) FROM invoice_lines l WHERE l.invoice_id = i.id)) cogs FROM invoices i WHERE i.status='final' AND i.ts >= $1 AND i.ts < $2 GROUP BY 1 ORDER BY 1`, p)).rows
@@ -27,7 +28,7 @@ module.exports = (app, { q, can, canAny, feat, wrap, Err, P }) => {
     res.json({
       period: { from, to },
       summary: { invoices: N(s.n), gross, autoDiscount: N(s.auto), manualDiscount: N(s.manual), discounts, net, vat: N(s.vat), total: N(s.total), cogs, grossProfit: gp, margin: net ? Math.round(gp * 1000 / net) / 10 : 0,
-        partialReturns: N(s.partial), returnedInvoices: info('returned'), cancelledInvoices: info('cancelled'), expenses: { total: expTotal, byCat: exp }, netProfit: gp - expTotal },
+        partialReturns: N(s.partial), returnedInvoices: info('returned'), cancelledInvoices: info('cancelled'), expenses: { total: expTotal, byCat: exp }, netProfit: gp - expTotal, ownerDraws: N(dr.v), drawCount: N(dr.n), retained: gp - expTotal - N(dr.v) },
       daily,
       byProduct: await group(`SELECT l.product_id id, MAX(p.code) code, MAX(l.name) name, COUNT(DISTINCT i.id) invoices, SUM(l.qty) qty, SUM(l.price*l.qty) gross, SUM(${netLine}) net, SUM(l.cogs) cogs ${lineBase} GROUP BY l.product_id ORDER BY SUM(${netLine}) DESC LIMIT 300`, p),
       byCategory: await group(`SELECT COALESCE(c.id,'-') id, COALESCE(MAX(c.name),'بدون دسته') name, COUNT(DISTINCT i.id) invoices, SUM(l.qty) qty, SUM(l.price*l.qty) gross, SUM(${netLine}) net, SUM(l.cogs) cogs FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id LEFT JOIN products p ON p.id = l.product_id LEFT JOIN categories c ON c.id = p.cat_id WHERE i.status='final' AND i.ts >= $1 AND i.ts < $2 GROUP BY c.id ORDER BY SUM(${netLine}) DESC`, p),

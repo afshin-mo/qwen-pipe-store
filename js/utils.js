@@ -77,6 +77,10 @@ lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0
 wallet:'<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
 bank:'<path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7z"/>',
 clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+wifiOff:'<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-1.4-1.1M12 20h.01"/>',
+sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+msg:'<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/><path d="M8 11h8M8 14h5"/>',
+image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>',
 alert:'<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
 info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
 upR:'<path d="M7 17L17 7M7 7h10v10"/>',downR:'<path d="M7 7l10 10M17 9v8H9"/>',
@@ -96,7 +100,7 @@ sort:'<path d="M3 6h13M3 12h9M3 18h5M17 15l3 3 3-3M20 18V6"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/>',
 copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'};
 U.icon=(n,s)=>{const size=s||18;return '<svg class="ic" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(U.I[n]||U.I.box)+'</svg>'};
-U.logo=(s)=>{const size=s||24;return '<svg class="sb-mark" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><circle cx="12" cy="12" r="4.1"/></svg>'};
+U.logo=(s)=>{const size=s||24;const lg=TY.s&&TY.s.state&&TY.s.logo&&TY.s.logo();if(lg)return '<img class="sb-mark sb-img" src="'+lg+'" width="'+size+'" height="'+size+'" alt="">';return '<svg class="sb-mark" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><circle cx="12" cy="12" r="4.1"/></svg>'};
 U.payBg=p=>({card:'<span class="bg inf">کارتخوان</span>',cash:'<span class="bg ok">نقدی</span>',check:'<span class="bg war">چک صیادی</span>',credit:'<span class="bg">نسیه</span>'}[p]||'');
 U.payTx=p=>({card:'کارتخوان',cash:'نقدی',check:'چک صیادی',credit:'نسیه (حساب باز)'}[p]||p);
 U.invBg=s=>({final:'<span class="bg ok">قطعی</span>',returned:'<span class="bg war">برگشتی</span>',cancelled:'<span class="bg dan">لغو شده</span>'}[s]||'');

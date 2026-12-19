@@ -4,7 +4,7 @@ ENV NODE_ENV=production
 # وابستگی‌ها جدا نصب می‌شوند تا کش build حفظ شود
 COPY backend/package.json backend/package-lock.json backend/
 RUN cd backend && npm ci --omit=dev
-COPY index.html platform.html ./
+COPY index.html platform.html sw.js ./
 COPY css ./css
 COPY js ./js
 COPY backend/src ./backend/src

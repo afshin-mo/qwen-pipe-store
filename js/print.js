@@ -56,7 +56,7 @@ function docCss(o, pap, scope) {
 function head(o, title, sub) {
   const s = S.state.settings;
   const left = o.logo
-    ? '<div><div class="st">' + esc(s.storeName) + '</div><div class="ct">' + esc(s.address) + '<br>' + esc(s.phone) + '</div></div>'
+    ? '<div style="display:flex;align-items:center;gap:10px">' + (S.logo() ? '<img src="' + S.logo() + '" style="max-height:54px;max-width:120px;object-fit:contain" alt="">' : '') + '<div><div class="st">' + esc(s.storeName) + '</div><div class="ct">' + esc(s.address) + '<br>' + esc(s.phone) + '</div></div></div>'
     : '<div></div>';
   return '<div class="h">' + left + '<div class="d"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div></div>';
 }
@@ -64,7 +64,7 @@ function head(o, title, sub) {
 function invoiceDoc(inv, o) {
   const s = S.state.settings, ch = inv.checkId ? S.check(inv.checkId) : null;
   if (o.paper === 'th') {
-    return '<div class="tc"><div style="font-size:'+(14*o.font)+'px;font-weight:900">'+esc(s.storeName)+'</div><div>'+esc(s.phone)+'</div></div><div class="sep"></div>'
+    return '<div class="tc">'+(S.logo()?'<img src="'+S.logo()+'" style="max-height:46px;max-width:70%;object-fit:contain;display:block;margin:0 auto 4px" alt="">':'')+'<div style="font-size:'+(14*o.font)+'px;font-weight:900">'+esc(s.storeName)+'</div><div>'+esc(s.phone)+'</div></div><div class="sep"></div>'
       + '<div class="row"><span>شماره</span><b>'+esc(inv.no)+'</b></div>'
       + '<div class="row"><span>تاریخ</span><span>'+U.jalali(inv.ts)+' '+U.time(inv.ts)+'</span></div>'
       + '<div class="row"><span>خریدار</span><span>'+esc(inv.customerName)+'</span></div>'

@@ -8,7 +8,9 @@ const PAGES = [
   {id:'warehouse', t:'مدیریت انبار', ic:'box', alt:3, g:'انبار و مالی', perm:null, bar:3.8},
   {id:'accounting', t:'حسابداری و چک', ic:'ledger', alt:4, g:'انبار و مالی', perm:'checks', bar:4.9},
   {id:'ops', t:'خرید و انبارگردانی', ic:'wallet', alt:0, g:'انبار و مالی', perm:['stock','checks'], bar:3.5},
+  {id:'excel', t:'ورود و خروج اکسل', ic:'sheet', alt:0, g:'انبار و مالی', perm:['catalog','stock','discount'], feat:'excel', bar:2.6},
   {id:'installers', t:'تاسیسات‌کاران', ic:'hat', alt:5, g:'انبار و مالی', perm:['discount','checks','pos'], bar:3.2},
+  {id:'club', t:'گزارش باشگاه', ic:'hat', alt:0, g:'تحلیل و تنظیمات', perm:['discount','checks','reports'], feat:'club', bar:2.4},
   {id:'reports', t:'گزارشات جامع', ic:'chart', alt:6, g:'تحلیل و تنظیمات', perm:'reports', bar:5.1},
   {id:'settings', t:'تنظیمات', ic:'gear', alt:7, g:'تحلیل و تنظیمات', perm:'admin', bar:2.4},
   {id:'pnl', t:'سود و زیان', ic:'chart', alt:0, g:'تحلیل و تنظیمات', perm:'reports', bar:2.0},
@@ -105,7 +107,7 @@ function topbar() {
     '<button class="ib" id="menuBtn" aria-label="منو">' + U.icon('menu',18) + '</button>'
     + '<button class="ib" id="colBtn" title="جمع کردن سایدبار">' + U.icon('chevR',17) + '</button>'
     + '<div><div class="tt1">' + U.esc(p.t) + '</div><div class="tt2" id="clock">' + U.jalaliFull(Date.now()) + ' · ' + U.time(Date.now()) + '</div></div>'
-    + '<div class="tbact"><button class="tsearch" id="cmdk">' + U.icon('search',15) + '<span class="tx">جستجوی سراسری…</span></button>'
+    + '<div class="tbact">' + (TY.sync ? TY.sync.badge() : '') + '<button class="tsearch" id="cmdk">' + U.icon('search',15) + '<span class="tx">جستجوی سراسری…</span></button>'
     + '<button class="ib" id="prBtn" title="استودیوی چاپ">' + U.icon('print',17) + '</button>'
     + '<button class="ib" id="sndBtn" title="' + (s.sound ? 'قطع صدا' : 'وصل صدا') + '">' + U.icon(s.sound ? 'vol' : 'volX',17) + '</button>'
     + '<button class="ib" id="thBtn" title="تغییر تم">' + U.icon(s.theme === 'dark' ? 'sun' : 'moon',17) + '</button>'
@@ -118,6 +120,7 @@ function topbar() {
   U.$('#sndBtn').addEventListener('click', () => S.commit(st => { st.settings.sound = !st.settings.sound; }, {sound:'valve'}));
   U.$('#thBtn').addEventListener('click', () => S.commit(st => { st.settings.theme = st.settings.theme === 'dark' ? 'light' : 'dark'; }, {sound:'click'}));
   U.$('#hpBtn').addEventListener('click', help);
+  if (TY.sync) TY.sync.bind();
 }
 function mnav() {
   const items = [['dashboard','داشبورد','dash'],['pos','فروش','cart'],['warehouse','انبار','box'],['categories','دسته‌ها','tag']].filter(x => pageOk(PAGES.find(p => p.id === x[0]) || {}));
@@ -141,7 +144,8 @@ function bindShell() {
   sb.addEventListener('pointerover', e => { const b = e.target.closest('.sb-link'); if (b && !b.contains(e.relatedTarget)) showTip(b); });
   sb.addEventListener('pointerout', e => { const b = e.target.closest('.sb-link'); if (b && !b.contains(e.relatedTarget)) hideTip(); });
   sb.addEventListener('scroll', hideTip, true);
-  U.$('#mnav').addEventListener('click', click); U.$('#sheets').addEventListener('click', click);
+  U.$('#mnav').addEventListener('click', click);
+  document.addEventListener('click', e => { if (e.target.closest('.shov')) click(e); });     // شیت‌ها (منوی «بیشتر») به body اضافه می‌شوند، نه #sheets
   U.$('#scrim').addEventListener('click', () => { document.body.classList.remove('open'); U.$('#scrim').hidden = true; });
 }
 
@@ -152,6 +156,7 @@ A.route = () => {
   if (!pageOk(p)) { UI.toast('دسترسی این صفحه فعال نیست.', 'error'); location.hash = '#/dashboard'; return; }
   A.cur = p.id; document.title = p.t + ' | تاسیسات‌یار پرو';
   const root = U.$('#page'), view = TY.v && TY.v[p.id];
+  const stale = document.getElementById('pcbar'); if (stale) stale.remove();          // نوار شناور سبد (POS) به body وصل است؛ با تغییر صفحه پاک شود
   if (view && typeof view.render === 'function') view.render(root);
   else root.innerHTML = '<div class="card p"><div class="empty">' + U.icon('alert',30) + '<b>این بخش بارگذاری نشد</b></div></div>';
   root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
@@ -162,7 +167,7 @@ A.route = () => {
 A.refresh = () => {
   if (!S.user()) return; A.apply();
   const view = TY.v && TY.v[A.cur];
-  if (view) { const y = scrollY; view.render(U.$('#page')); if (A.cur === 'pos') scrollTo({top: y}); }
+  if (view) { const y = scrollY; const st = document.getElementById('pcbar'); if (st) st.remove(); view.render(U.$('#page')); if (A.cur === 'pos') scrollTo({top: y}); }
   updSide(); topbar(); mnav();
 };
 
@@ -237,7 +242,7 @@ document.addEventListener('keydown', e => {
 });
 
 S.load();
-if (TY.api && TY.api.on) { if (!TY.api.hasToken()) S.ses.set(null); else TY.api.pull().then(() => A.refresh()).catch(e => { if (e.status === 401) A.logout(); }); }
+if (TY.api && TY.api.on) { if (!TY.api.hasToken()) S.ses.set(null); else { TY.api.flush(); TY.api.pull().then(() => A.refresh()).catch(e => { if (e.status === 401) A.logout(); }); } }
 if (!S.state.uiRev) { S.state.uiRev = 2; S.state.settings.theme = 'light'; S.state.settings.shortcuts = false; S.save(); }
 A.apply();
 setInterval(() => { if (document.hidden || !S.user()) return; const c = U.$('#clock'); if (c) c.textContent = U.jalaliFull(Date.now()) + ' · ' + U.time(Date.now()); }, 30000);

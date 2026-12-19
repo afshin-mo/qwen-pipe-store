@@ -7,7 +7,7 @@
     "start": "node src/server.js",
     "migrate": "node src/migrate.js",
     "backup": "node src/backup-cli.js",
-    "test": "node src/smoke.js && node src/migrate-test.js"
+    "test": "node src/smoke.js && node src/smoke2.js && node src/migrate-test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -24,6 +24,9 @@ function filterState(s, u) {
   o.checks = c('checks') || c('reports') ? s.checks : [];
   o.payments = c('checks') || c('reports') ? s.payments : [];
   o.expenses = c('reports') ? s.expenses : [];
+  o.expenseCats = c('reports') ? s.expenseCats : [];
+  o.ownerDraws = c('admin') ? s.ownerDraws : [];
+  o.smsReady = c('checks') || c('reports') ? s.smsReady : false;
   o.movements = c('moves') ? s.movements : [];
   o.users = c('admin') ? s.users : s.users.map(x => (x.id === u.id ? x : { id: x.id, name: x.name, username: '', role: '', perms: [], lastLogin: null }));
   return o;

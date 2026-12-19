@@ -78,6 +78,7 @@ M.product = p => {
         S.commit(st => {
           if (p) Object.assign(st.products.find(x => x.id === p.id), data);
           else st.products.push({id: U.uid('p'), ...data});
+          S.L.sync(st, p ? p.id : st.products[st.products.length - 1].id);                 // موجودی ثبت‌شده = لایهٔ FIFO با بهای کالا
         }, {msg: isNew ? 'کالا در انبار ثبت شد.' : 'کالا به‌روزرسانی شد.', sound: 'ok', undo: true});
       });
     }
@@ -119,6 +120,7 @@ M.adjust = (p, mode) => {
           const pp = st.products.find(x => x.id === p.id);
           const diff = md === 'in' ? q : md === 'out' ? -q : U.r2(q - pp.stock);
           pp.stock = U.r2(Math.max(0, pp.stock + diff));
+          S.L.sync(st, pp.id);
           S.mov(st, {pid: pp.id, type: md === 'count' ? 'adjust' : md, qty: diff, ref: md === 'in' ? 'IN' : md === 'out' ? 'OUT' : 'COUNT', note});
         }, {msg:'گردش کالا ثبت شد.', sound:'ok', undo:true});
       });

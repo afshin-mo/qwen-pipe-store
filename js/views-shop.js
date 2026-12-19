@@ -145,6 +145,7 @@ root.innerHTML='<div class="hd"><div><h2>فروش سریع (POS)</h2><div class=
 +'<button class="'+(P.pay==='cash'?'on':'')+'" data-p="cash">'+U.icon('cash',14)+' نقدی</button>'
 +'<button class="'+(P.pay==='check'?'on':'')+'" data-p="check">'+U.icon('ledger',14)+' چک / نسیه</button></div><div id="pextra"></div></div>'
 +'<div class="subm"><button class="btn pri l bl" id="submit">'+U.icon('print',17)+' ثبت و پیش‌نمایش فاکتور</button></div></section></div>';
+{const b=document.createElement('button');b.id='pcbar';b.className='pcbar';b.hidden=true;document.body.appendChild(b)}     // به body وصل می‌شود چون #page ترنسفورم دارد و position:fixed را می‌شکند
 cats(root);grid(root);cart(root);extra(root);bind(root)}};
 const cats=root=>{const el=U.$('#pcats',root);if(!el)return;
 el.innerHTML='<button class="chip '+(P.cat==='all'?'on':'')+'" data-c="all">همه کالاها</button>'
@@ -171,7 +172,10 @@ TY.snd.play('add');
 if(el){el.classList.remove('add');void el.offsetWidth;el.classList.add('add')}
 cart(root);
 ['#ccnt','#tcnt'].forEach(s=>{const b=U.$(s,root);if(b){b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}})};
-const cart=root=>{const box=U.$('#lines',root);if(!box)return;const sc=box.scrollTop;
+/* نوار شناور سبد (فقط موبایل): با اسکرول کالاها هم همیشه تعداد و مبلغ سبد دیده می‌شود و با یک لمس به سبد می‌رود */
+const cbar=root=>{const el=document.getElementById('pcbar');if(!el)return;const n=P.cart.length,t=tot();
+el.hidden=!n||P.tab==='c';el.innerHTML='<span class="pcb-i">'+U.icon('cart',18)+'<i class="cnt">'+U.num(n)+'</i></span><span class="pcb-t">مشاهده سبد و ثبت</span><b>'+U.money(t.total)+'</b>'};
+const cart=root=>{const box=U.$('#lines',root);if(!box)return;const sc=box.scrollTop;cbar(root);
 const c1=U.$('#ccnt',root),c2=U.$('#tcnt',root);
 if(c1)c1.textContent=U.num(P.cart.length);
 if(c2)c2.textContent=U.num(P.cart.length);
@@ -277,8 +281,9 @@ U.$('#cadd',root).addEventListener('click',()=>M().customer());
 U.$$('#tier button',root).forEach(b=>b.addEventListener('click',()=>setTier(root,b.dataset.t)));
 U.$$('#pay button',root).forEach(b=>b.addEventListener('click',()=>{P.pay=b.dataset.p;
 U.$$('#pay button',root).forEach(x=>x.classList.toggle('on',x===b));extra(root);TY.snd.play('click')}));
-U.$$('#ptabs button',root).forEach(b=>b.addEventListener('click',()=>{P.tab=b.dataset.tab;
-U.$('.pos',root).dataset.t=P.tab;U.$$('#ptabs button',root).forEach(x=>x.classList.toggle('on',x===b))}));
+const setTab=t=>{P.tab=t;U.$('.pos',root).dataset.t=t;U.$$('#ptabs button',root).forEach(x=>x.classList.toggle('on',x.dataset.tab===t));cbar(root);window.scrollTo({top:0,behavior:'smooth'})};
+U.$$('#ptabs button',root).forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+document.getElementById('pcbar').addEventListener('click',()=>{TY.snd.play('click');setTab('c')});
 U.$('#pcust',root).addEventListener('change',e=>{P.cust=e.target.value;
 if(P.cust!=='walkin'&&S.can('discount'))P.tier='trade';
 if(P.cust==='walkin')P.tier='retail';
@@ -350,7 +355,16 @@ W.sel.forEach(id=>{if(!S.prod(id))W.sel.delete(id)});
 const th=(k,t,pm)=>'<th class="srt" data-s="'+k+'"'+(pm?' data-perm="'+pm+'"':'')+'>'+t+' '+(W.sk===k?(W.sd===1?'▲':'▼'):'↕')+'</th>';
 U.$('#whead',root).innerHTML='<tr><th style="width:34px"><input type="checkbox" id="wall" '+(l.length&&l.every(p=>W.sel.has(p.id))?'checked':'')+'></th>'
 +th('code','کد')+th('name','کالا و برند')+'<th>سایز</th>'+th('cat','گروه')+th('stock','موجودی')+th('trade','همکار','trade')+th('retail','آزاد')+th('margin','سود','cost')+'<th>عملیات</th></tr>';
-body.innerHTML=l.map(p=>{const c=S.cat(p.cat),m=Math.round((p.retail-p.cost)/Math.max(1,p.cost)*100);
+const mob=matchMedia('(max-width:700px)').matches;
+const acts=p=>'<div class="acts">'+(S.can('stock')?'<button class="ib s" data-adj="'+p.id+'" title="ورود/خروج" aria-label="ورود/خروج">'+U.icon('box',15)+'</button>':'')
++(S.can('catalog')?'<button class="ib s" data-ed="'+p.id+'" aria-label="ویرایش">'+U.icon('pen',15)+'</button><button class="ib s dan" data-del="'+p.id+'" aria-label="حذف">'+U.icon('trash',15)+'</button>':'')+'</div>';
+/* موبایل: هر کالا یک کارت خوانا (بدون اسکرول افقی)؛ همان data-attributeها پس همهٔ دکمه‌ها و صفحه‌بندی کار می‌کنند */
+const card=p=>{const c=S.cat(p.cat),m=Math.round((p.retail-p.cost)/Math.max(1,p.cost)*100);
+return '<tr class="cl wcr" data-r="'+p.id+'"><td colspan="10"><div class="wc"><div class="wc1"><input type="checkbox" data-sel="'+p.id+'" '+(W.sel.has(p.id)?'checked':'')+' aria-label="انتخاب">'
++'<div class="wn">'+U.esc(p.name)+'<small>'+U.esc(p.brand||'')+(p.loc?' · '+U.esc(p.loc):'')+'</small></div><div class="wst">'+U.stBg(p)+(p.branch?'<div class="fa xs">≈ '+U.num1(p.stock*p.branch)+' متر</div>':'')+'</div></div>'
++'<div class="wc2"><span class="mono">'+U.esc(p.code)+'</span>'+(p.size?'<span class="bg">'+U.esc(p.size)+'</span>':'')+'<span class="bg"><i class="dot" style="background:'+U.tone(c?c.tone:0)+'"></i>'+U.esc(c?c.name:'')+'</span></div>'
++'<div class="wc3"><div data-perm="trade"><small>همکار</small><b>'+U.fmt(p.trade)+'</b></div><div><small>آزاد</small><b>'+U.fmt(p.retail)+'</b></div><div data-perm="cost"><small>سود</small><span class="bg '+(m>=25?'ok':'')+'">'+U.pct(m)+'</span></div><div class="wc4">'+acts(p)+'</div></div></div></td></tr>'};
+body.innerHTML=l.map(p=>{if(mob)return card(p);const c=S.cat(p.cat),m=Math.round((p.retail-p.cost)/Math.max(1,p.cost)*100);
 return '<tr class="cl" data-r="'+p.id+'"><td><input type="checkbox" data-sel="'+p.id+'" '+(W.sel.has(p.id)?'checked':'')+'></td>'
 +'<td><span class="mono">'+U.esc(p.code)+'</span></td>'
 +'<td><div class="wn">'+U.esc(p.name)+'<small>'+U.esc(p.brand||'')+' · '+U.esc(p.loc||'')+'</small></div></td>'
@@ -379,6 +393,7 @@ U.$$('[data-adj]',body).forEach(b=>b.addEventListener('click',()=>M().adjust(S.p
 U.$$('[data-ed]',body).forEach(b=>b.addEventListener('click',()=>M().product(S.prod(b.dataset.ed))));
 U.$$('[data-del]',body).forEach(b=>b.addEventListener('click',()=>M().delProducts([b.dataset.del])))};
 V.warehouse={render(root){TY.app._charts=null;const vs=S.state.views;
+if(W._mq)W._mq.removeEventListener('change',W._mqf);W._mq=matchMedia('(max-width:700px)');W._mqf=()=>{if(TY.app.cur==='warehouse'&&U.$('#wbody'))table(U.$('#page'))};W._mq.addEventListener('change',W._mqf);
 root.innerHTML='<div class="hd"><div><h2>انبار مرکزی</h2><div class="sub">موجودی، گردش کالا و نرخ‌گذاری دوگانه</div></div>'
 +'<div class="ha"><button class="btn" id="wcat">'+U.icon('tag',15)+' دسته‌ها</button>'
 +'<button class="btn" id="wcsv">'+U.icon('down',15)+' CSV</button>'

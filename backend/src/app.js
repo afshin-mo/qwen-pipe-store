@@ -18,9 +18,10 @@ app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff')
 /* رابط کاربری از همین سرور سرو می‌شود؛ فقط این مسیرها (نه پوشهٔ backend و .env) */
 const UI_ROOT = path.join(__dirname, '..', '..');
 app.get('/', (req, res) => res.sendFile(path.join(UI_ROOT, 'index.html')));
+app.get('/sw.js', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Content-Type', 'application/javascript'); res.sendFile(path.join(UI_ROOT, 'sw.js')); });
 app.get('/platform', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(UI_ROOT, 'platform.html')); });   // کنسول مدیر پلتفرم (API فقط با super_admin فعال است)
 app.use('/css', express.static(path.join(UI_ROOT, 'css'))); app.use('/js', express.static(path.join(UI_ROOT, 'js')));
- app.use((req, res, next) => (req.path === '/api/admin/restore' ? next() : express.json({ limit: '1mb' })(req, res, next)));  // مسیر بازیابی پارسر بزرگ‌تر خودش را دارد
+ app.use((req, res, next) => (req.path === '/api/admin/restore' || req.path.startsWith('/api/import/') ? next() : express.json({ limit: '1mb' })(req, res, next)));  // مسیر بازیابی پارسر بزرگ‌تر خودش را دارد
 
 const fails = new Map();                                    // tenant|ip|username → { n, t }  (حافظه‌ای؛ برای یک نمونهٔ سرور کافی است)
 const throttle = key => { const f = fails.get(key); if (f && Date.now() - f.t > 6e5) fails.delete(key); return (fails.get(key) || { n: 0 }).n >= 8; };
@@ -79,6 +80,7 @@ app.post('/api/auth/password', wrap(async (req, res) => {
 const P = require('./perm');
 const can = p => (req, res, next) => P.has(req.user, p) ? next() : next(new Err('دسترسی ندارید.', 403));
 const canAny = (...ps) => (req, res, next) => P.hasAny(req.user, ...ps) ? next() : next(new Err('دسترسی ندارید.', 403));
+require('./idem')(app, { q, wrap });                      // کلید یکتایی درخواست (صف آفلاین)
 
 /* ---- کالا ---- */
 app.get('/api/products', wrap(async (req, res) => res.json((await q('SELECT * FROM products WHERE active ORDER BY code')).rows.map(p => ({ ...p, cost: P.has(req.user, 'cost') ? p.cost : 0, trade: P.has(req.user, 'trade') ? p.trade : 0 })))));
@@ -238,7 +240,7 @@ app.get('/api/movements', can('moves'), wrap(async (req, res) => {
 /* ---- مالی: هزینه و گزارش ---- */
 app.post('/api/expenses', can('reports'), wrap(async (req, res) => {
   const { cat, amount, note } = req.body; if (!cat || !(+amount > 0)) throw new Err('گروه و مبلغ الزامی است.');
-  await q('INSERT INTO expenses(id,cat,amount,note) VALUES($1,$2,$3,$4)', [uid('ex'), cat, Math.round(amount), note]); await audit({ query: q }, req.user, 'expense.create', 'expense', null, { cat, amount: Math.round(amount) }); res.status(201).json({ ok: true });
+  await q('INSERT INTO expenses(id,cat,amount,note) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [/^[\w-]{1,40}$/.test(req.body.id || '') ? req.body.id : uid('ex'), cat, Math.round(amount), note]); await audit({ query: q }, req.user, 'expense.create', 'expense', null, { cat, amount: Math.round(amount) }); res.status(201).json({ ok: true });
 }));
 app.get('/api/reports/summary', can('reports'), wrap(async (req, res) => {
   const from = req.query.from || '1970-01-01', to = req.query.to || '2999-01-01';
@@ -255,6 +257,10 @@ app.post('/api/admin/backups', can('admin'), wrap(async (req, res) => { const n 
 app.get('/api/admin/backups/:name', can('admin'), wrap(async (req, res) => { const f = bk.file(req.params.name); if (!f) throw new Err('یافت نشد.', 404); res.download(f); }));
 require('./master')(app, { q, tx, wrap, Err, bcrypt, audit, P });
 require('./reports')(app, { q, can, canAny, feat, wrap, Err, P });
+require('./finance')(app, { q, tx, can, wrap, Err, uid, audit });
+require('./excel')(app, { q, tx, can, canAny, feat, wrap, Err, uid, express, audit });
+require('./sms')(app, { q, tx, can, canAny, feat, wrap, Err, audit });
+require('./branding')(app, { q, tx, can, feat, wrap, Err, express, audit });
 require('./more')(app, { q, tx, can, canAny, wrap, Err, uid, r2, bcrypt, audit, P });
 require('./state')(app, { q, tx, can, wrap, Err, bcrypt, express, audit, P });
 
