@@ -41,6 +41,7 @@ async def main():
         await pg.evaluate("location.hash='#/accounting'"); await pg.wait_for_timeout(700); assert await pg.locator('#ckBoard').count() == 1; await pg.screenshot(path='/tmp/e/checks.png')
         # ---- تنظیمات: پیامک + لوگو
         await pg.evaluate("location.hash='#/settings'"); await pg.wait_for_timeout(1000)
+        await pg.click('.snv[data-tab="sms"]'); await pg.wait_for_timeout(300)
         assert await pg.locator('#smsCard').count() == 1, 'کارت پیامک نیست'
         await pg.select_option('#smP','kavenegar'); await pg.fill('#smS','10004346'); await pg.fill('#smK','SUPER-SECRET-KEY'); await pg.click('#smSave'); await pg.wait_for_timeout(1200)
         assert await pg.evaluate("TY.s.state.smsReady") is True
@@ -48,6 +49,7 @@ async def main():
         assert 'SUPER-SECRET-KEY' not in await pg.evaluate("JSON.stringify(localStorage)+JSON.stringify(TY.s.state)"), 'کلید در state/localStorage است'
         assert 'ذخیره شده' in await pg.inner_text('#smsCard')
         png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg=='); lf = os.path.join(tempfile.gettempdir(), 'logo.png'); open(lf,'wb').write(png)
+        await pg.click('.snv[data-tab="store"]'); await pg.wait_for_timeout(200)
         await pg.set_input_files('#lgFile', lf); await pg.wait_for_timeout(1500)
         assert (await pg.evaluate("TY.s.state.logo")) and await pg.locator('.sb-head img.sb-img').count() == 1, 'لوگو در سایدبار نیست'
         # ارسال پیامک به بدهکار: کلید ساختگی/شبکه‌ای نیست؛ باید با خطای واضح گزارش شود نه خطای JS

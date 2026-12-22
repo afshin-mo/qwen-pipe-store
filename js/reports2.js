@@ -35,19 +35,26 @@ function rowsOf(d, tab) {
   return d[tab];
 }
 function plHTML(d) {
-  const s = d.summary, row = (label, val, cls, hint, ind) => '<tr class="' + (cls || '') + '"><td style="padding-inline-start:' + (ind ? 26 : 8) + 'px">' + label + (hint ? '<div class="fa xs">' + hint + '</div>' : '') + '</td><td class="m" style="text-align:left;white-space:nowrap">' + val + '</td></tr>';
-  const sign = (v, neg) => (neg ? '− ' : '') + money(v) + ' ت';
-  return '<div class="card p" style="margin-bottom:12px"><div class="ct" style="margin-bottom:8px">محاسبهٔ سود — مرحله به مرحله</div><table class="tb" style="width:100%"><tbody>'
-    + row('فروش ناخالص', sign(s.gross), '', 'جمع قیمت × تعداد همهٔ اقلام ' + U.num(s.invoices) + ' فاکتور نهایی (بدون مالیات)')
-    + row('تخفیف خودکار مشتری', sign(s.autoDiscount, 1), '', '', 1) + row('تخفیف نقدی', sign(s.manualDiscount, 1), '', '', 1)
-    + row('<b>فروش خالص</b>', '<b>' + sign(s.net) + '</b>', 'tot', 'فروش ناخالص − تخفیف‌ها')
-    + row('بهای تمام‌شدهٔ کالای فروخته‌شده', sign(s.cogs, 1), '', 'به روش FIFO: هر فروش از قدیمی‌ترین خرید کم می‌شود و با بهای همان خرید حساب می‌شود')
-    + row('<b>سود ناخالص</b>', '<b style="color:var(--acc2)">' + sign(s.grossProfit) + '</b> <span class="bg ok">' + pct(s.margin) + '</span>', 'tot', 'فروش خالص − بهای تمام‌شده')
-    + row('هزینه‌ها', sign(s.expenses.total, 1), '', s.expenses.byCat.length ? '' : 'هزینه‌ای در این بازه ثبت نشده')
-    + s.expenses.byCat.map(x => row(U.esc(x.cat) + ' <span class="fa xs">(' + U.num(x.count) + ' مورد)</span>', sign(x.amount, 1), '', '', 1)).join('')
-    + row('<b>سود خالص</b>', '<b style="color:' + (s.netProfit < 0 ? 'var(--dan)' : 'var(--acc2)') + '">' + sign(s.netProfit) + '</b>', 'tot', 'سود ناخالص − هزینه‌ها')
-    + '</tbody></table><div class="fa xs" style="margin-top:10px;line-height:2">اطلاعات جانبی (در سود لحاظ نشده): مالیات ارزش افزودهٔ دریافتی ' + money(s.vat) + ' ت · جمع فاکتورها با مالیات ' + money(s.total) + ' ت · استرداد مرجوعی‌های جزئی ' + money(s.partialReturns) + ' ت (فاکتورها بعد از مرجوعی محاسبه شده‌اند) · فاکتور برگشتی: ' + U.num(s.returnedInvoices.count) + ' (' + money(s.returnedInvoices.total) + ' ت) · لغوشده: ' + U.num(s.cancelledInvoices.count) + ' (' + money(s.cancelledInvoices.total) + ' ت)</div></div>';
+  const s = d.summary, sign = (v, neg) => (neg ? '− ' : '') + money(v) + ' ت';
+  const L = (label, val, o = {}) => '<div class="plr ' + (o.cls || '') + '"><div class="pll"><b>' + label + '</b>' + (o.hint ? '<span>' + o.hint + '</span>' : '') + '</div><div class="plv" ' + (o.color ? 'style="color:' + o.color + '"' : '') + '>' + val + (o.badge || '') + '</div></div>';
+  const card = (ic, t, v, sub, col) => '<div class="card st"><div class="l">' + U.icon(ic, 16) + ' ' + t + '</div><div class="val" ' + (col ? 'style="color:' + col + '"' : '') + '>' + money(v) + ' <small>تومان</small></div><div class="s">' + sub + '</div></div>';
+  const netCol = s.netProfit < 0 ? 'var(--dan)' : 'var(--acc2)';
+  return '<div class="stats" style="margin-bottom:14px">' + card('chart', 'فروش خالص', s.net, U.num(s.invoices) + ' فاکتور نهایی')
+    + card('box', 'بهای تمام‌شده (FIFO)', s.cogs, 'کالای فروخته‌شده') + card('cash', 'سود ناخالص', s.grossProfit, 'حاشیه ' + pct(s.margin), 'var(--acc2)')
+    + card('wallet', 'سود خالص', s.netProfit, 'پس از ' + money(s.expenses.total) + ' هزینه', netCol) + '</div>'
+    + '<div class="card p plbox" style="margin-bottom:14px"><div class="ct" style="margin-bottom:6px">محاسبهٔ سود — مرحله به مرحله</div>'
+    + L('فروش ناخالص', sign(s.gross), { hint: 'جمع قیمت × تعداد همهٔ اقلام ' + U.num(s.invoices) + ' فاکتور نهایی (بدون مالیات)' })
+    + L('تخفیف خودکار مشتری', sign(s.autoDiscount, 1), { cls: 'sub' }) + L('تخفیف نقدی', sign(s.manualDiscount, 1), { cls: 'sub' })
+    + L('فروش خالص', sign(s.net), { cls: 'tot2', hint: 'فروش ناخالص − تخفیف‌ها' })
+    + L('بهای تمام‌شدهٔ کالای فروخته‌شده', sign(s.cogs, 1), { hint: 'به روش FIFO: هر فروش از قدیمی‌ترین خرید کم می‌شود و با بهای همان خرید حساب می‌شود' })
+    + L('سود ناخالص', sign(s.grossProfit), { cls: 'tot2', color: 'var(--acc2)', hint: 'فروش خالص − بهای تمام‌شده', badge: ' <span class="bg ok">' + pct(s.margin) + '</span>' })
+    + L('هزینه‌ها', sign(s.expenses.total, 1), { hint: s.expenses.byCat.length ? '' : 'هزینه‌ای در این بازه ثبت نشده' })
+    + s.expenses.byCat.map(x => L(U.esc(x.cat) + ' <span class="fa xs">(' + U.num(x.count) + ' مورد)</span>', sign(x.amount, 1), { cls: 'sub' })).join('')
+    + L('سود خالص', sign(s.netProfit), { cls: 'tot2 fin', color: netCol, hint: 'سود ناخالص − هزینه‌ها' })
+    + (s.ownerDraws ? L('برداشت مالک', sign(s.ownerDraws, 1), { cls: 'sub', hint: 'هزینه حساب نمی‌شود؛ فقط نقدینگی را کم می‌کند' }) + L('سود پس از برداشت', sign(s.retained), { cls: 'tot2', color: s.retained < 0 ? 'var(--dan)' : 'var(--acc2)' }) : '')
+    + '<div class="fa xs" style="margin-top:10px;line-height:2">' + 'اطلاعات جانبی (در سود لحاظ نشده): مالیات ارزش افزودهٔ دریافتی ' + money(s.vat) + ' ت · جمع فاکتورها با مالیات ' + money(s.total) + ' ت · استرداد مرجوعی‌های جزئی ' + money(s.partialReturns) + ' ت (فاکتورها بعد از مرجوعی محاسبه شده‌اند) · فاکتور برگشتی: ' + U.num(s.returnedInvoices.count) + ' (' + money(s.returnedInvoices.total) + ' ت) · لغوشده: ' + U.num(s.cancelledInvoices.count) + ' (' + money(s.cancelledInvoices.total) + ' ت)' + '</div></div>';
 }
+
 function barsHTML(d) {
   const rows = d.daily.length > 62 ? rowsOf(d, 'monthly').reverse() : d.daily.map(r => ({ name: r.day.slice(5), profit: r.profit })); if (!rows.length) return '';
   const mx = Math.max(1, ...rows.map(r => Math.abs(r.profit)));

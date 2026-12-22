@@ -260,7 +260,7 @@ V.reports = {render(root) {
     + '<div class="card st"><div class="l">' + U.icon('ledger',16) + ' فروش چکی و اعتباری</div><div class="val"><span data-cu="' + credit + '">۰</span> <small>تومان</small></div><div class="s">' + delta(credit, U.sum(pv.filter(i => i.payment === 'check' || i.payment === 'credit'), i => i.total)) + '</div></div>'
     + '<div class="card st"><div class="l">' + U.icon('pct',16) + ' سود ناخالص</div><div class="val"><span data-cu="' + profit + '">۰</span> <small>تومان</small></div><div class="s">حاشیه ' + U.pct(total ? profit / total * 100 : 0) + ' ' + delta(profit, U.sum(pv, i => i.profit)) + '</div></div>'
     + '</div>'
-    + '<div class="fx" style="flex-wrap:wrap;margin-bottom:12px">'
+    + '<div class="kchips">'
     + '<span class="bg">میانگین سبد: <b style="color:var(--acc2)">' + U.money(avg) + '</b></span>'
     + '<span class="bg">اقلام فروخته‌شده: <b style="color:var(--acc2)">' + U.num1(items) + '</b></span>'
     + '<span class="bg">بزرگ‌ترین فاکتور: <b style="color:var(--acc2)">' + U.money(biggest) + '</b></span></div>'
@@ -359,20 +359,17 @@ V.reports = {render(root) {
 function userRow(u, meId) {
   const perms = u.role === 'admin'
     ? '<span class="bg ok">دسترسی کامل</span>'
-    : u.perms.slice(0, 3).map(p => {
+    : u.perms.slice(0, 4).map(p => {
         const rec = M.PERMS.find(x => x[0] === p);
-        const label = rec ? rec[1].split(' ')[0] : p;
-        return '<span class="bg">' + U.esc(label) + '</span>';
-      }).join('') + (u.perms.length > 3 ? '<span class="bg">+' + U.num(u.perms.length - 3) + '</span>' : '');
-  const last = u.lastLogin ? U.jalaliShort(u.lastLogin) + ' · ' + U.time(u.lastLogin) : '—';
-  return '<tr><td><div class="fx"><span class="av">' + U.esc(U.ini(u.name)) + '</span><b>' + U.esc(u.name) + '</b>'
-    + (u.id === meId ? ' <span class="bg ok">شما</span>' : '') + '</div></td>'
-    + '<td><span class="mono">' + U.esc(u.username) + '</span></td>'
-    + '<td><span class="bg ' + (u.role === 'admin' ? 'ok' : 'inf') + '">' + U.esc(M.ROLES[u.role] || u.role) + '</span></td>'
-    + '<td><div class="fx" style="gap:4px;flex-wrap:wrap">' + perms + '</div></td>'
-    + '<td class="sm mu">' + last + '</td>'
-    + '<td><div class="acts"><button class="ib s" data-e="' + u.id + '">' + U.icon('pen',13) + '</button>'
-    + '<button class="ib s dan" data-d="' + u.id + '" ' + (u.id === meId ? 'disabled' : '') + '>' + U.icon('trash',13) + '</button></div></td></tr>';
+        return '<span class="bg">' + U.esc(rec ? rec[1].split(' ')[0] : p) + '</span>';
+      }).join('') + (u.perms.length > 4 ? '<span class="bg">+' + U.num(u.perms.length - 4) + '</span>' : '');
+  const last = u.lastLogin ? U.jalaliShort(u.lastLogin) + ' · ' + U.time(u.lastLogin) : 'هنوز وارد نشده';
+  const tone = u.role === 'admin' ? '#1E76C8' : u.role === 'accountant' ? '#6C7AD9' : '#C98A1B';
+  return '<div class="ucard" style="--uc:' + tone + '"><div class="uc-top"><span class="av">' + U.esc(U.ini(u.name)) + '</span><div class="uc-n"><b>' + U.esc(u.name) + (u.id === meId ? ' <span class="bg ok">شما</span>' : '') + '</b><span class="mono">' + U.esc(u.username) + '</span></div>'
+    + '<span class="bg ' + (u.role === 'admin' ? 'ok' : 'inf') + '">' + U.esc(M.ROLES[u.role] || u.role) + '</span></div>'
+    + '<div class="uc-p">' + perms + '</div>'
+    + '<div class="uc-f"><span class="fa xs">' + U.icon('clock', 12) + ' ' + last + '</span><div class="acts"><button class="ib s" data-e="' + u.id + '" aria-label="ویرایش">' + U.icon('pen',13) + '</button>'
+    + '<button class="ib s dan" data-d="' + u.id + '" ' + (u.id === meId ? 'disabled' : '') + ' aria-label="حذف">' + U.icon('trash',13) + '</button></div></div></div>';
 }
 
 V.users = {render(root) {
@@ -381,9 +378,7 @@ V.users = {render(root) {
   const rows = S.state.users.map(u => userRow(u, me.id)).join('');
   root.innerHTML = '<div class="hd"><div><h2>کاربران و سطوح دسترسی</h2><div class="sub">اپراتورها و مجوزهای صندوق، انبار و مالی</div></div>'
     + '<div class="ha"><button class="btn pri" id="uNew">' + U.icon('plus',16) + ' افزودن کاربر</button></div></div>'
-    + '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>کاربر</th><th>نام کاربری</th><th>نقش</th><th>دسترسی‌ها</th><th>آخرین ورود</th><th>عملیات</th></tr></thead><tbody>'
-    + rows + '</tbody></table></div>'
-    + '<div class="tf"><span>' + U.num(S.state.users.length) + ' کاربر</span><span class="fa xs">دمو: admin / cashier / hesab — رمز همه ۱۲۳۴</span></div></div>';
+    + '<div class="ugrid">' + rows + '</div><p class="fa xs" style="margin-top:10px">' + U.num(S.state.users.length) + ' کاربر · دمو: admin / cashier / hesab — رمز همه ۱۲۳۴</p>';
   U.$('#uNew', root).addEventListener('click', () => M.user());
   U.$$('[data-e]', root).forEach(b => b.addEventListener('click', () => M.user(S.state.users.find(u => u.id === b.dataset.e))));
   U.$$('[data-d]', root).forEach(b => b.addEventListener('click', async () => {
@@ -398,52 +393,57 @@ V.users = {render(root) {
 }};
 
 /* ================= تنظیمات ================= */
+let SETTAB = 'store';
 V.settings = {render(root) {
   TY.app._charts = null;
   const s = S.state.settings;
   const size = JSON.stringify(S.state).length;
   const paperOpts = [['a4','A4 رسمی'],['a5','A5'],['th','رسید حرارتی ۸۰mm']]
     .map(p => '<option value="' + p[0] + '" ' + (s.paper === p[0] ? 'selected' : '') + '>' + p[1] + '</option>').join('');
-  root.innerHTML = '<div class="hd"><div><h2>تنظیمات سیستم</h2><div class="sub">سربرگ فاکتور، چاپ، تم و مدیریت داده‌ها</div></div>'
-    + '<div class="ha"><button class="btn pri" id="sSave">' + U.icon('save',16) + ' ذخیره تنظیمات</button></div></div>'
-    + '<div class="setg">'
-    + '<div class="card p"><b class="sm">' + U.icon('pin',15) + ' اطلاعات فروشگاه و سربرگ</b><div style="height:10px"></div>'
-    + '<div class="fld"><label>نام رسمی فروشگاه</label><input class="in" id="sName" value="' + U.esc(s.storeName) + '"></div>'
-    + '<div class="grid2"><div class="fld"><label>تلفن</label><input class="in" id="sPhone" value="' + U.esc(s.phone) + '"></div>'
-    + '<div class="fld"><label>مالیات ارزش افزوده (٪)</label><input class="in" id="sVat" inputmode="numeric" value="' + U.num(s.vat) + '"></div></div>'
-    + '<div class="fld"><label>نشانی</label><input class="in" id="sAddr" value="' + U.esc(s.address) + '"></div>'
-    + '<div class="fld"><label>پاورقی فاکتور و رسید</label><textarea class="ta" id="sFoot">' + U.esc(s.footer) + '</textarea></div></div>'
-    + '<div style="display:flex;flex-direction:column;gap:12px">'
-    + '<div class="card p"><b class="sm">' + U.icon('print',15) + ' چاپ و صندوق</b>'
-    + '<div class="sr"><div class="t"><b>کاغذ پیش‌فرض</b><span>در استودیوی چاپ باز می‌شود</span></div>'
-    + '<select class="sel" id="sPaper" style="width:150px">' + paperOpts + '</select></div>'
-    + '<div class="sr"><div class="t"><b>پیش‌نمایش خودکار پس از فروش</b><span>بعد از F9 سند نمایش داده می‌شود</span></div>'
-    + '<label class="tg"><input type="checkbox" id="sAuto" ' + (s.autoPrint ? 'checked' : '') + '><i></i></label></div>'
-    + '<div class="sr"><div class="t"><b>نمونه رسید حرارتی</b><span>آخرین فاکتور ثبت‌شده</span></div>'
-    + '<button class="btn s" id="sSample">' + U.icon('ledger',14) + ' پیش‌نمایش</button></div>'
-    + '<div class="sr"><div class="t"><b>استودیوی چاپ گزارش</b><span>فروش، انبار، چک و طرف‌ها</span></div>'
-    + '<button class="btn s" id="sCenter">باز کردن ' + U.kbd('F8') + '</button></div></div>'
-    + '<div class="card p"><b class="sm">' + U.icon('gear',15) + ' تجربه کاربری</b>'
-    + '<div class="sr"><div class="t"><b>تم محیط</b><span>فولاد تیره یا کاغذ روشن</span></div>'
-    + '<div class="seg" id="sTheme"><button class="' + (s.theme === 'dark' ? 'on' : '') + '" data-t="dark">' + U.icon('moon',13) + ' تیره</button>'
-    + '<button class="' + (s.theme === 'light' ? 'on' : '') + '" data-t="light">' + U.icon('sun',13) + ' روشن</button></div></div>'
-    + '<div class="sr"><div class="t"><b>برچسب میانبرها</b><span>نمایش kbd روی دکمه‌ها</span></div>'
-    + '<label class="tg"><input type="checkbox" id="sKbd" ' + (s.shortcuts ? 'checked' : '') + '><i></i></label></div>'
-    + '<div class="sr"><div class="t"><b>صدای عملیات</b><span>افزودن کالا، مهرهٔ سایدبار، خطا</span></div>'
-    + '<div class="fx"><button class="btn gh s" id="sTest">تست</button>'
-    + '<label class="tg"><input type="checkbox" id="sSound" ' + (s.sound ? 'checked' : '') + '><i></i></label></div></div></div>'
-    + '<div class="card p"><b class="sm">' + U.icon('save',15) + ' داده‌ها و پشتیبان‌گیری</b>'
-    + '<div class="cbl" style="margin-top:9px"><span>حجم داده محلی</span><span>' + U.num(Math.round(size / 1024)) + ' کیلوبایت</span></div>'
-    + '<div class="pr" style="margin:4px 0 10px"><i style="width:' + U.clamp(size / 5e6 * 100, 2, 100) + '%"></i></div>'
-    + '<div class="fx" style="flex-wrap:wrap"><button class="btn s" id="sBack">' + U.icon('down',14) + ' دانلود پشتیبان</button>'
-    + '<button class="btn s" id="sRest">' + U.icon('up',14) + ' بازیابی از فایل</button>'
-    + '<input type="file" id="sFile" accept=".json,application/json" hidden>'
-    + '<button class="btn dan s" id="sReset">' + U.icon('refresh',14) + ' بازنشانی دمو</button></div>'
-    + (TY.api && TY.api.on
-  ? '<div class="fx" style="margin-top:8px"><button class="btn s" id="sBkNow">' + U.icon('save',14) + ' ثبت نسخه روی سرور</button></div><div id="sBkList" class="fa xs" style="margin-top:8px">در حال خواندن نسخه‌های سرور…</div>'
-    + '<p class="fa xs" style="margin-top:9px">پشتیبان و بازیابی روی دیتابیس سرور انجام می‌شود؛ بازیابی همهٔ داده‌های فعلی را جایگزین می‌کند و قبلش خودکار یک نسخهٔ pre-restore ذخیره می‌شود.</p></div>'
-  : '<p class="fa xs" style="margin-top:9px">داده‌ها محلی ذخیره و بین تب‌های باز همگام می‌شوند.</p></div>')
+  const SV0 = TY.api && TY.api.on;
+  const NAV = [['store', 'pin', 'فروشگاه', 'نام، سربرگ و لوگو', '#1E76C8'], ['print', 'print', 'چاپ و صندوق', 'کاغذ و پیش‌نمایش', '#6C7AD9'], ['look', 'gear', 'ظاهر و تجربه', 'تم، صدا و میانبر', '#C98A1B'],
+    ['sms', 'msg', 'پیامک', 'یادآوری و اطلاع‌رسانی', '#2E9E6B'], ['data', 'save', 'داده و پشتیبان', SV0 ? 'نسخه‌های سرور' : 'ذخیره محلی', '#D2536A']];
+  const pane = (id, title, desc, body) => '<section class="spane" data-p="' + id + '" ' + (SETTAB === id ? '' : 'hidden') + '><div class="sphd"><h3>' + title + '</h3><p>' + desc + '</p></div><div class="pbody">' + body + '</div></section>';
+  const mark = S.logo() ? '<img src="' + S.logo() + '" alt="">' : '<span>' + U.esc(U.ini(s.storeName || 'ف')) + '</span>';
+  root.innerHTML = '<div class="hd"><div><h2>تنظیمات سیستم</h2><div class="sub">فروشگاه، چاپ، ظاهر، پیامک و مدیریت داده‌ها</div></div></div>'
+    + '<div class="sset"><aside class="snav card"><div class="sprof"><div class="spm">' + mark + '</div><div><b>' + U.esc(s.storeName) + '</b><span>' + (SV0 ? 'حالت سرور' : 'حالت محلی') + (s.phone ? ' · ' + U.esc(s.phone) : '') + '</span></div></div>'
+    + NAV.map(n => '<button class="snv ' + (SETTAB === n[0] ? 'on' : '') + '" data-tab="' + n[0] + '" style="--c:' + n[4] + '"><i>' + U.icon(n[1], 17) + '</i><span><b>' + n[2] + '</b><small>' + n[3] + '</small></span></button>').join('') + '</aside>'
+    + '<div class="sbody">'
+    + pane('store', 'اطلاعات فروشگاه', 'روی سربرگ فاکتور، رسید و گزارش‌های چاپی دیده می‌شود.',
+        '<div class="card p"><div class="fld"><label>نام رسمی فروشگاه</label><input class="in" id="sName" value="' + U.esc(s.storeName) + '"></div>'
+      + '<div class="grid2"><div class="fld"><label>تلفن</label><input class="in" id="sPhone" value="' + U.esc(s.phone) + '"></div>'
+      + '<div class="fld"><label>مالیات ارزش افزوده (٪)</label><input class="in" id="sVat" inputmode="numeric" value="' + U.num(s.vat) + '"></div></div>'
+      + '<div class="fld"><label>نشانی</label><input class="in" id="sAddr" value="' + U.esc(s.address) + '"></div>'
+      + '<div class="fld"><label>پاورقی فاکتور و رسید</label><textarea class="ta" id="sFoot">' + U.esc(s.footer) + '</textarea></div>'
+      + '<div class="sfoot"><button class="btn pri" id="sSave">' + U.icon('save', 16) + ' ذخیره اطلاعات فروشگاه</button></div></div>')
+    + pane('print', 'چاپ و صندوق', 'اندازهٔ کاغذ و رفتار پیش‌نمایش بعد از فروش.',
+        '<div class="card p"><div class="sr"><div class="t"><b>کاغذ پیش‌فرض</b><span>در استودیوی چاپ باز می‌شود</span></div>'
+      + '<select class="sel" id="sPaper" style="width:170px">' + paperOpts + '</select></div>'
+      + '<div class="sr"><div class="t"><b>پیش‌نمایش خودکار پس از فروش</b><span>بعد از F9 سند نمایش داده می‌شود</span></div>'
+      + '<label class="tg"><input type="checkbox" id="sAuto" ' + (s.autoPrint ? 'checked' : '') + '><i></i></label></div>'
+      + '<div class="sr"><div class="t"><b>نمونهٔ رسید حرارتی</b><span>آخرین فاکتور ثبت‌شده</span></div>'
+      + '<button class="btn s" id="sSample">' + U.icon('ledger', 14) + ' پیش‌نمایش</button></div>'
+      + '<div class="sr"><div class="t"><b>استودیوی چاپ گزارش</b><span>فروش، انبار، چک و طرف‌ها</span></div>'
+      + '<button class="btn s" id="sCenter">باز کردن ' + U.kbd('F8') + '</button></div></div>')
+    + pane('look', 'ظاهر و تجربه کاربری', 'تم، صدا و برچسب میانبرها؛ تغییرات همان لحظه اعمال می‌شود.',
+        '<div class="card p"><div class="sr"><div class="t"><b>تم محیط</b><span>فولاد تیره یا کاغذ روشن</span></div>'
+      + '<div class="seg" id="sTheme"><button class="' + (s.theme === 'dark' ? 'on' : '') + '" data-t="dark">' + U.icon('moon', 13) + ' تیره</button>'
+      + '<button class="' + (s.theme === 'light' ? 'on' : '') + '" data-t="light">' + U.icon('sun', 13) + ' روشن</button></div></div>'
+      + '<div class="sr"><div class="t"><b>برچسب میانبرها</b><span>نمایش kbd روی دکمه‌ها</span></div>'
+      + '<label class="tg"><input type="checkbox" id="sKbd" ' + (s.shortcuts ? 'checked' : '') + '><i></i></label></div>'
+      + '<div class="sr"><div class="t"><b>صدای عملیات</b><span>افزودن کالا، مهرهٔ سایدبار، خطا</span></div>'
+      + '<div class="fx"><button class="btn gh s" id="sTest">تست</button><label class="tg"><input type="checkbox" id="sSound" ' + (s.sound ? 'checked' : '') + '><i></i></label></div></div></div>')
+    + pane('sms', 'پیامک', 'ارسال یادآوری بدهی و چک و اطلاع فاکتور با کاوه‌نگار یا sms.ir.', '')
+    + pane('data', 'داده‌ها و پشتیبان‌گیری', SV0 ? 'پشتیبان و بازیابی روی دیتابیس سرور انجام می‌شود.' : 'داده‌ها روی همین مرورگر ذخیره و بین تب‌ها همگام می‌شوند.',
+        '<div class="card p"><div class="cbl"><span>حجم داده محلی</span><span>' + U.num(Math.round(size / 1024)) + ' کیلوبایت</span></div>'
+      + '<div class="pr" style="margin:6px 0 14px"><i style="width:' + U.clamp(size / 5e6 * 100, 2, 100) + '%"></i></div>'
+      + '<div class="fx" style="flex-wrap:wrap"><button class="btn s" id="sBack">' + U.icon('down', 14) + ' دانلود پشتیبان</button>'
+      + '<button class="btn s" id="sRest">' + U.icon('up', 14) + ' بازیابی از فایل</button><input type="file" id="sFile" accept=".json,application/json" hidden>'
+      + '<button class="btn dan s" id="sReset">' + U.icon('refresh', 14) + ' بازنشانی دمو</button></div>'
+      + (SV0 ? '<div class="fx" style="margin-top:10px"><button class="btn s" id="sBkNow">' + U.icon('save', 14) + ' ثبت نسخه روی سرور</button></div><div id="sBkList" class="fa xs" style="margin-top:8px">در حال خواندن نسخه‌های سرور…</div>'
+        + '<p class="fa xs" style="margin-top:9px">بازیابی همهٔ داده‌های فعلی را جایگزین می‌کند و قبلش خودکار یک نسخهٔ pre-restore ذخیره می‌شود.</p>' : '') + '</div>')
     + '</div></div>';
+  U.$$('.snv', root).forEach(b => b.addEventListener('click', () => { SETTAB = b.dataset.tab; U.$$('.snv', root).forEach(x => x.classList.toggle('on', x === b)); U.$$('.spane', root).forEach(x => { x.hidden = x.dataset.p !== SETTAB; }); }));
 
   U.$('#sSave', root).addEventListener('click', () => {
     const name = U.$('#sName', root).value.trim();
@@ -521,28 +521,28 @@ V.settings = {render(root) {
 }};
 
 /* ================= دسته‌بندی ================= */
-function catRow(c, i, total) {
-  const n = S.state.products.filter(p => p.cat === c.id).length;
+function catRow(c, i, total, totalProd) {
+  const n = S.state.products.filter(p => p.cat === c.id).length, share = totalProd ? Math.round(n / totalProd * 100) : 0, col = U.tone(c.tone);
+  const val = U.sum(S.state.products.filter(p => p.cat === c.id), p => p.stock * p.cost);
   const edit = S.can('catalog')
-    ? '<span class="cacts"><button class="ib s" data-up="' + c.id + '" ' + (i === 0 ? 'disabled' : '') + '>' + U.icon('chevU',12) + '</button>'
-      + '<button class="ib s" data-dn="' + c.id + '" ' + (i === total - 1 ? 'disabled' : '') + '>' + U.icon('chevD',12) + '</button>'
-      + '<button class="ib s" data-e="' + c.id + '">' + U.icon('pen',13) + '</button>'
-      + '<button class="ib s dan" data-d="' + c.id + '">' + U.icon('trash',13) + '</button></span>'
+    ? '<span class="cacts"><button class="ib s" data-up="' + c.id + '" ' + (i === 0 ? 'disabled' : '') + ' aria-label="بالا">' + U.icon('chevU',12) + '</button>'
+      + '<button class="ib s" data-dn="' + c.id + '" ' + (i === total - 1 ? 'disabled' : '') + ' aria-label="پایین">' + U.icon('chevD',12) + '</button>'
+      + '<button class="ib s" data-e="' + c.id + '" aria-label="ویرایش">' + U.icon('pen',13) + '</button>'
+      + '<button class="ib s dan" data-d="' + c.id + '" aria-label="حذف">' + U.icon('trash',13) + '</button></span>'
     : '';
-  return '<div class="cat" draggable="' + S.can('catalog') + '" data-id="' + c.id + '">'
-    + '<span class="grip">' + U.icon('grip',15) + '</span>'
-    + '<i class="tone" style="background:' + U.tone(c.tone) + '"></i>'
-    + '<b class="cnm">' + U.esc(c.name) + '</b>'
-    + '<span class="bg">' + U.num(n) + ' کالا</span>' + edit + '</div>';
+  return '<div class="cat" draggable="' + S.can('catalog') + '" data-id="' + c.id + '" style="--tc:' + col + '">'
+    + '<div class="cat-top"><i class="tone" style="background:' + col + '">' + U.icon('tag', 16) + '</i><div class="cat-t"><b class="cnm">' + U.esc(c.name) + '</b><span class="fa xs">' + U.num(n) + ' کالا · ' + (val ? U.compact(val) + ' ارزش انبار' : 'بدون موجودی') + '</span></div><span class="grip" title="بکشید و جابه‌جا کنید">' + U.icon('grip',15) + '</span></div>'
+    + '<div class="cat-bar"><i style="width:' + U.clamp(share, n ? 4 : 0, 100) + '%"></i></div><div class="cat-f"><span class="fa xs">' + U.num(share) + '٪ از کل کالاها</span>' + edit + '</div></div>';
 }
 
 V.categories = {render(root) {
   TY.app._charts = null;
   const cats = S.state.categories;
-  const rows = cats.map((c, i) => catRow(c, i, cats.length)).join('');
+  const totalProd = S.state.products.length, rows = cats.map((c, i) => catRow(c, i, cats.length, totalProd)).join('');
   root.innerHTML = '<div class="hd"><div><h2>دسته‌بندی کالاها</h2><div class="sub">ترتیب با کشیدن جابه‌جا می‌شود و در صندوق، انبار و نمودارها اعمال می‌گردد</div></div>'
     + '<div class="ha">' + (S.can('catalog') ? '<button class="btn pri" id="tNew">' + U.icon('plus',16) + ' ایجاد دسته</button>' : '') + '</div></div>'
-    + '<div class="card p"><div class="cats-l">' + rows + '</div></div>';
+    + '<div class="stats" style="margin-bottom:14px"><div class="card st"><div class="l">' + U.icon('tag',16) + ' دسته‌ها</div><div class="val">' + U.num(cats.length) + '</div></div><div class="card st"><div class="l">' + U.icon('box',16) + ' کالاها</div><div class="val">' + U.num(totalProd) + '</div></div><div class="card st"><div class="l">' + U.icon('chart',16) + ' بزرگ‌ترین دسته</div><div class="val" style="font-size:16px">' + U.esc((cats.slice().sort((a, b) => S.state.products.filter(p => p.cat === b.id).length - S.state.products.filter(p => p.cat === a.id).length)[0] || {}).name || '—') + '</div></div></div>'
+    + '<div class="cats-l">' + rows + '</div>';
   const nw = U.$('#tNew', root);
   if (nw) nw.addEventListener('click', () => M.category());
   U.$$('[data-e]', root).forEach(b => b.addEventListener('click', () => M.category(S.cat(b.dataset.e))));

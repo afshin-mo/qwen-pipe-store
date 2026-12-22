@@ -26,7 +26,7 @@ function buy(root) {
     + '<div class="tw"><table class="tb"><thead><tr><th>کالا</th><th>تعداد</th><th>فی خرید (تومان)</th><th>جمع</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     + '<div class="fx" style="gap:10px;margin-top:12px"><button class="btn" id="oAdd">' + U.icon('plus', 14) + ' ردیف جدید</button>'
     + '<b style="margin-inline-start:auto">جمع فاکتور: ' + U.money(total) + '</b><button class="btn pri" id="oSave">ثبت ورود به انبار</button></div>'
-    + '<p class="fa xs" style="margin-top:8px">قیمت تمام‌شده کالا با میانگین موزون به‌روز می‌شود و در گردش کالا ثبت می‌گردد.</p></div>';
+    + '<p class="fa xs" style="margin-top:8px">هر خرید یک لایهٔ FIFO با همین بها می‌سازد و در گردش کالا ثبت می‌شود.</p></div>';
 }
 function count(root) {
   const rows = S.state.products.map(p => {
@@ -96,11 +96,14 @@ function draw(root) {
     + '<p class="fa xs" style="margin-top:8px">برداشت مالک جزو هزینه‌های فروشگاه نیست؛ سود خالص را تغییر نمی‌دهد و فقط نقدینگی و سود پس از برداشت را کم می‌کند.</p></div>';
 }
 
+const OPSHD = {buy: ['box', 'ورود کالا از تأمین‌کننده', 'هر خرید یک لایهٔ FIFO با بهای خودش می‌سازد؛ بهای تمام‌شده دقیق می‌ماند.', '#1E76C8'], count: ['check', 'انبارگردانی', 'شمارش فیزیکی را وارد کنید؛ مغایرت‌ها به‌صورت لایهٔ FIFO تعدیل می‌شوند.', '#6C7AD9'],
+  kardex: ['ledger', 'گردش کالا (کاردکس)', 'ورود، خروج و مانده هر کالا به‌ترتیب زمان.', '#C98A1B'], exp: ['wallet', 'هزینه‌ها و سود خالص', 'هزینه‌های فروشگاه را ثبت کنید تا در سود خالص دیده شود.', '#D2536A'], draw: ['cash', 'برداشت مالک', 'هزینه حساب نمی‌شود؛ فقط نقدینگی و «سود پس از برداشت» را کم می‌کند.', '#2E9E6B']};
+const opsbar = () => { const h = OPSHD[O.tab]; return h ? '<div class="opsbar" style="--oc:' + h[3] + '"><span class="oi">' + U.icon(h[0], 20) + '</span><div><b>' + h[1] + '</b><span>' + h[2] + '</span></div></div>' : ''; };
 V.ops = {render(root) {
   if (!tabs().some(t => t[0] === O.tab) && tabs()[0]) O.tab = tabs()[0][0];
   const body = {buy, count, kardex, exp, draw}[O.tab](root);
   root.innerHTML = '<div class="hd"><div><h2>خرید، انبارگردانی و هزینه‌ها</h2><div class="sub">ورود کالا از تأمین‌کننده، شمارش فیزیکی، کاردکس و سود خالص</div></div></div>'
-    + '<div class="fx" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">' + tabs().map(t => '<button class="chip ' + (O.tab === t[0] ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
+    + '<div class="fx" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">' + tabs().map(t => '<button class="chip ' + (O.tab === t[0] ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + opsbar() + body;
   UI.money(root);
   const again = () => V.ops.render(root);
   U.$$('[data-t]', root).forEach(b => b.onclick = () => { O.tab = b.dataset.t; again(); });

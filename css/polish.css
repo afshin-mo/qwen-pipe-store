@@ -103,3 +103,104 @@ body{background:radial-gradient(1200px 520px at 85% -10%,color-mix(in srgb,var(-
   #wfoot{position:sticky;bottom:calc(var(--mn) + 6px);background:var(--sur);border-radius:12px;box-shadow:var(--sh);z-index:4}
   .tbl-scroll,.tw{-webkit-overflow-scrolling:touch}
 }
+
+/* ===== موبایل: تبدیل عمومی جدول به کارت (js/mobtable.js) ===== */
+@media(max-width:700px){
+  .tb.rc{min-width:0!important;width:100%;display:block}
+  .tb.rc thead{display:none}.tb.rc tbody,.tb.rc tfoot{display:block}
+  .tb.rc tr{display:block;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:var(--sur)!important;box-shadow:var(--sh)}
+  .tb.rc tbody tr:hover{background:var(--sur)!important}
+  .tb.rc td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0!important;border:0!important;text-align:end!important;min-width:0;white-space:normal}
+  .tb.rc td[data-l]::before{content:attr(data-l);color:var(--fa);font-size:11px;font-weight:700;flex:0 0 auto;text-align:start}
+  .tb.rc td:first-child{justify-content:flex-start;text-align:start!important;font-weight:800;font-size:14px;padding-bottom:8px!important;margin-bottom:3px;border-bottom:1px dashed var(--line)!important}
+  .tb.rc td[colspan]{display:block;text-align:center!important}
+  .tb.rc td:has(.acts),.tb.rc td:has(>.ib),.tb.rc td:has(>.btn){justify-content:flex-end}
+  .tb.rc td .acts{justify-content:flex-end}.tb.rc td .ib{width:38px;height:38px}
+  .tb.rc td input.in,.tb.rc td input.money,.tb.rc td select.sel{max-width:60%}
+  .tw:has(.tb.rc){border:0!important;background:transparent!important;overflow:visible!important;max-height:none!important}
+  .tf{flex-wrap:wrap;gap:6px}
+}
+@media(max-width:700px){
+  .stats{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
+  .stats .card.st{padding:12px 12px 10px;min-width:0}
+  .stats .card.st .l{font-size:11px}.stats .card.st .val{font-size:17px;line-height:1.3}.stats .card.st .val small{font-size:10px}.stats .card.st .s{font-size:11px}
+  .stats .card.st::before{top:10px;bottom:10px}
+}
+@media(max-width:700px){
+  .stats>.card:last-child:nth-child(odd){grid-column:1/-1}
+  .tb.rc td{padding:3px 0!important}
+}
+
+/* ===== تنظیمات: ناوبری بخش‌ها + محتوای تک‌بخشی ===== */
+.sset{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+.snav{padding:10px;position:sticky;top:calc(var(--tb) + 8px);display:flex;flex-direction:column;gap:4px}
+.sprof{display:flex;align-items:center;gap:11px;padding:10px 10px 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.sprof b{display:block;font-size:13.5px;line-height:1.4}.sprof span{font-size:11px;color:var(--fa)}
+.spm{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--grad-pri);color:#fff;font-weight:900;font-size:17px;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--pill) 60%,transparent)}
+.spm img{width:100%;height:100%;object-fit:contain;background:var(--sur);padding:3px}
+.snv{display:flex;align-items:center;gap:11px;padding:10px;border:0;background:transparent;border-radius:13px;cursor:pointer;text-align:start;color:var(--tx);font:inherit;transition:background .15s,transform .15s}
+.snv:hover{background:var(--sur2)}
+.snv i{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,var(--sur));transition:all .2s}
+.snv span{display:flex;flex-direction:column;min-width:0}.snv b{font-size:13px}.snv small{font-size:10.5px;color:var(--fa)}
+.snv.on{background:color-mix(in srgb,var(--c) 10%,var(--sur));box-shadow:inset 3px 0 0 var(--c)}
+.snv.on i{background:var(--c);color:#fff;box-shadow:0 6px 14px -6px var(--c)}
+.sbody{min-width:0}
+.spane{animation:pgIn .3s var(--spring) both}.spane[hidden]{display:none}
+.sphd{margin:2px 2px 12px}.sphd h3{font-size:17px;font-weight:900;margin:0}.sphd p{margin:3px 0 0;font-size:12px;color:var(--mu)}
+.spane .pbody{display:flex;flex-direction:column;gap:14px}
+.spane .card.p{padding:18px 20px}
+.sfoot{display:flex;justify-content:flex-end;padding-top:6px;border-top:1px solid var(--line);margin-top:6px}
+.sr{padding:14px 0}
+@media(max-width:900px){
+  .sset{grid-template-columns:1fr}
+  .snav{position:static;flex-direction:row;overflow-x:auto;padding:8px;gap:6px;scrollbar-width:none}.snav::-webkit-scrollbar{display:none}
+  .sprof{display:none}.snv{flex:0 0 auto;padding:8px 12px 8px 14px}.snv small{display:none}.snv i{width:30px;height:30px}
+  .snv.on{box-shadow:none;background:color-mix(in srgb,var(--c) 14%,var(--sur))}
+}
+
+/* ===== دسته‌بندی: کارت رنگی ===== */
+.cats-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.cat{position:relative;display:flex;flex-direction:column;gap:12px;align-items:stretch;padding:16px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 9%,var(--sur)),var(--sur) 55%);box-shadow:var(--sh);overflow:hidden;transition:transform .2s,box-shadow .2s}
+.cat::before{content:"";position:absolute;inset-inline:0;top:0;height:4px;background:var(--tc)}
+.cat:hover{transform:translateY(-3px);box-shadow:var(--sh2)}
+.cat-top{display:flex;align-items:center;gap:12px}.cat-top .tone{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;box-shadow:0 8px 16px -8px var(--tc)}
+.cat-t{flex:1;min-width:0;display:flex;flex-direction:column}.cat-t .cnm{font-size:15px;font-weight:800}
+.cat .grip{opacity:.35;cursor:grab}.cat:hover .grip{opacity:.9}
+.cat-bar{height:7px;border-radius:7px;background:color-mix(in srgb,var(--tc) 14%,var(--sur2));overflow:hidden}.cat-bar i{display:block;height:100%;border-radius:7px;background:var(--tc);transition:width .5s var(--spring)}
+.cat-f{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cacts{opacity:.55;transition:opacity .2s}.cat:hover .cacts,.cat:focus-within .cacts{opacity:1}
+@media(hover:none){.cacts{opacity:1}}
+
+/* ===== کاربران: کارت ===== */
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.ucard{position:relative;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--sur);box-shadow:var(--sh);overflow:hidden;transition:transform .2s,box-shadow .2s}
+.ucard::before{content:"";position:absolute;inset-inline:0;top:0;height:4px;background:var(--uc)}
+.ucard:hover{transform:translateY(-3px);box-shadow:var(--sh2)}
+.uc-top{display:flex;align-items:center;gap:12px}.uc-top .av{width:46px;height:46px;border-radius:15px;font-size:15px;background:color-mix(in srgb,var(--uc) 16%,var(--sur));color:var(--uc)}
+.uc-n{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.uc-n b{font-size:14px}.uc-n .mono{font-size:11.5px;color:var(--fa)}
+.uc-p{display:flex;flex-wrap:wrap;gap:5px;min-height:26px}
+.uc-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px dashed var(--line)}
+.uc-f .fa{display:inline-flex;align-items:center;gap:5px}
+
+/* ===== گزارش‌ها: نوار شاخص‌ها و تنفس بین بخش‌ها ===== */
+.kchips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px}
+.kchips .bg{padding:7px 13px;border-radius:99px;background:var(--sur);border:1px solid var(--line2);box-shadow:var(--sh)}
+.stats{margin-bottom:0}
+
+/* ===== فرم‌های خرید/انبارگردانی/هزینه: خوانایی و رنگ ===== */
+.opsbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:16px;margin-bottom:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--oc,var(--acc)) 12%,var(--sur)),var(--sur));border:1px solid color-mix(in srgb,var(--oc,var(--acc)) 22%,var(--line))}
+.opsbar .oi{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--oc,var(--acc));box-shadow:0 8px 16px -8px var(--oc,var(--acc))}
+.opsbar b{display:block;font-size:14.5px}.opsbar span{font-size:11.5px;color:var(--mu)}
+@media(max-width:700px){.cat-f .cacts{width:auto;border:0;padding:0}.cat-f{flex-wrap:wrap}.ugrid,.cats-l{grid-template-columns:1fr}.opsbar{padding:12px}}
+
+/* ===== سود و زیان: صورت‌حساب مرحله‌ای ===== */
+.plbox{padding:8px 20px 18px}
+.plr{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.plr:last-of-type{border-bottom:0}
+.pll{display:flex;flex-direction:column;gap:2px;min-width:0}.pll b{font-size:13px;font-weight:700}.pll span{font-size:11px;color:var(--fa);line-height:1.7}
+.plv{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr;text-align:left}
+.plr.sub{padding-inline-start:26px;border-bottom-style:dashed}.plr.sub .pll b{font-weight:600;color:var(--mu);font-size:12.5px}.plr.sub .plv{font-weight:600;color:var(--mu)}
+.plr.tot2{margin:6px -10px;padding:13px 14px;border:0;border-radius:14px;background:color-mix(in srgb,var(--acc) 8%,var(--sur2))}
+.plr.tot2 .pll b{font-size:14px;font-weight:900}.plr.tot2 .plv{font-size:16px;font-weight:900}
+.plr.fin{background:linear-gradient(120deg,color-mix(in srgb,var(--acc) 16%,var(--sur)),var(--sur2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 25%,transparent)}
+@media(max-width:700px){.plr{flex-direction:column;align-items:flex-start;gap:4px}.plv{text-align:start}.plr.sub{padding-inline-start:14px}.plr.tot2{margin-inline:-6px}}

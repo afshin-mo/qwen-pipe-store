@@ -94,7 +94,8 @@ const max=nice(peak*1.12),X=i=>L+iw*(n>1?i/(n-1):.5),Y=v=>T+ih*(1-v/max);
 let grid='',area='',lines='',dots='';
 for(let k=0;k<=4;k++){const v=max*k/4,y=Y(v);
 grid+='<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" class="gl"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end">'+U.num1(v/1e6)+'</text>'}
-cfg.labels.forEach((l,i)=>{grid+='<text x="'+X(i)+'" y="'+(H-7)+'" text-anchor="middle">'+U.esc(l)+'</text>'});
+const step=Math.max(1,Math.ceil(n/Math.max(2,Math.floor((W-L-R)/58))));     // برچسب‌ها روی هم نیفتند
+cfg.labels.forEach((l,i)=>{if(i%step===0||i===n-1&&step===1)grid+='<text x="'+X(i)+'" y="'+(H-7)+'" text-anchor="middle">'+U.esc(l)+'</text>'});
 cfg.series.forEach((s,si)=>{
 const pts=s.values.map((v,i)=>[X(i),Y(v)]),d=linePath(pts);
 if(si===0)area='<path d="'+d+' L'+X(n-1)+','+Y(0)+' L'+X(0)+','+Y(0)+' Z" fill="'+s.color+'" opacity=".10"/>';

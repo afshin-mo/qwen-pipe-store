@@ -19,7 +19,7 @@ async def main():
         pg2 = await b.new_page(viewport={'width':1400,'height':1000}); pg2.on('pageerror', lambda e: errs.append(str(e)))
         await pg2.route('**/fonts.g*', lambda r: r.abort()); await pg2.goto('http://localhost:3104/?api=1'); await pg2.wait_for_timeout(400)
         await pg2.fill('#lu','admin'); await pg2.fill('#lp','1234'); await pg2.press('#lp','Enter'); await pg2.wait_for_timeout(800)
-        await pg2.click('#sidebar [data-nav="settings"]'); await pg2.wait_for_timeout(800)
+        await pg2.click('#sidebar [data-nav="settings"]'); await pg2.wait_for_timeout(800); await pg2.click('.snv[data-tab="data"]'); await pg2.wait_for_timeout(300)
         print('reset hidden:', not await pg2.locator('#sReset').is_visible(), '| list:', (await pg2.inner_text('#sBkList')).strip()[:40])
         async with pg2.expect_download() as d: await pg2.click('#sBack')
         path = await (await d.value).path(); data = json.load(open(path)); print('downloaded format:', data['format'], 'products', len(data['tables']['products']))

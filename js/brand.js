@@ -35,8 +35,9 @@ B.card = host => {
 };
 /* افزونهٔ صفحهٔ تنظیمات: کارت‌های لوگو و پیامک زیر کارت‌های موجود */
 TY.settingsExt = root => {
-  const host = document.createElement('div'); host.className = 'setg'; host.style.marginTop = '12px'; root.appendChild(host);
-  B.card(host); if (TY.sms) TY.sms.settingsCard(host);
-  if (!host.children.length) host.remove();
+  const store = root.querySelector('.spane[data-p="store"] .pbody'), sms = root.querySelector('.spane[data-p="sms"] .pbody');
+  if (store) B.card(store);
+  if (sms && TY.sms) TY.sms.settingsCard(sms);
+  if (sms && !sms.children.length) { sms.closest('.spane').remove(); const t = root.querySelector('.snv[data-tab="sms"]'); if (t) t.remove(); }       // پیامک فقط برای مدیر در حالت سرور و با قابلیت فعال
 };
 })();
